@@ -1,0 +1,55 @@
+' Target branch: upgrade/soa-complete | Baseline commit: 666962975c28f92d1f3837c52a6f74a724d0f88c
+' Includes uncommitted B04 changes: Yes | Phase: B00-B04 | Revision: v1.0-b04-draft
+' Sources: frontend/src/components/WeatherAdvisoryCard.tsx, services/court-booking-service/app/routers/bookings.py, weather_service.py, providers/open_meteo.py
+@startuml SEQ_WEATHER_OPEN_METEO
+title Sequence Diagram — Real Weather Advisory (Open-Meteo + Redis Cache + Graceful Degradation)
+autonumber
+
+actor "Guest / Customer" as User
+participant "web-frontend\n(WeatherAdvisoryCard)" as FE
+participant "api-gateway\n(Nginx)" as GW
+participant "court-booking-service\n(weather_service)" as CBS
+database "booking_db\n(PostgreSQL)" as DB
+database "Redis 7\n(weather:v1:*)" as RD
+participant "Open-Meteo API\n(api.open-meteo.com)" as OM
+
+User -> FE : Select court, play_date, slot
+FE -> GW : GET /api/bookings/courts/{court_id}/weather\n?play_date=...&start_time=...&end_time=...
+GW -> CBS : Proxy request
+CBS -> DB : Load Court + Location + Branch
+DB --> CBS : Court metadata (INDOOR/OUTDOOR, location_name)
+CBS -> CBS : Resolve server-side coordinates\n(Asia/Ho_Chi_Minh)
+
+CBS -> RD : GET weather:v1:{loc}:days=7
+alt Fresh Cache Hit (TTL <= 1800s)
+  RD --> CBS : Cached hourly forecast JSON
+  CBS -> CBS : cache_status=HIT_FRESH, freshness=FRESH
+else Cache Miss
+  RD --> CBS : nil
+  CBS -> OM : HTTPS GET /v1/forecast\n(lat, lon, hourly, timezone=Asia/Ho_Chi_Minh,\nno API key, no customer PII, timeout 2s/3s)
+  alt Open-Meteo 200 OK
+    OM --> CBS : Hourly forecast JSON
+    CBS -> RD : SETEX weather:v1:{loc}:days=7 (1800s)\n+ SETEX weather:v1:stale:{loc}:days=7 (21600s)
+    CBS -> CBS : cache_status=MISS_FETCHED, freshness=FRESH
+  else Provider Error / Timeout / 429 / Invalid JSON
+    OM --> CBS : Error / Timeout
+    CBS -> RD : GET weather:v1:stale:{loc}:days=7
+    alt Stale Cache Available (<= 6h)
+      RD --> CBS : Stale forecast JSON
+      CBS -> CBS : cache_status=STALE_FALLBACK, freshness=STALE
+    else No Stale Cache (or Redis Unavailable)
+      RD --> CBS : nil / error
+      CBS -> CBS : advisory_severity=UNAVAILABLE,\ncache_status=UNAVAILABLE, forecast_available=false
+    end
+  end
+end
+
+opt Outdoor court & advisory_level in {CAUTION, RAIN_WARNING}
+  CBS -> DB : Query available INDOOR courts for date & hours
+  DB --> CBS : Matching INDOOR courts (excluding maintenance)
+end
+
+CBS --> GW : 200 OK WeatherAdvisoryResponse (always non-blocking)
+GW --> FE : JSON response
+FE --> User : Render advisory badge + indoor alternatives\n(Booking & Checkout always remain enabled)
+@enduml

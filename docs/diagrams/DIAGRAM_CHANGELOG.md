@@ -27,6 +27,29 @@ This changelog tracks structural, behavioral, and contract changes across phases
 
 ---
 
+## Phase: B04 (v1.0-b04-local)
+- **Target Branch / Baseline Commit:** `upgrade/soa-complete` @ `666962975c28f92d1f3837c52a6f74a724d0f88c` (uncommitted local B04 changes)
+- **PostgreSQL Schema Changed:** `POSTGRESQL_SCHEMA_CHANGED = NO`
+- **Added Diagrams:**
+  - `04-sequence/SEQ_WEATHER_OPEN_METEO.puml` (`SEQ_WEATHER_OPEN_METEO`)
+  - `ACT_WEATHER_ADVISORY` block in `03-activity/ACT_CUSTOMER_FLOWS.puml`
+- **Modified Diagrams:**
+  - `02-use-case/UC_OVERALL.puml` (added `UC_WEATHER` extending `UC_BOOK` and `UC_RESCHED`)
+  - `02-use-case/UC_BY_ACTOR.puml` (added `UC9` Weather Advisory for Guest/Customer)
+  - `03-activity/ACT_CUSTOMER_FLOWS.puml` (added `ACT_WEATHER_ADVISORY`)
+  - `05-architecture/ARCH_SYSTEM_COMPONENT_DEPLOY.puml` (added external Open-Meteo HTTPS API node; Redis Weather Cache label)
+- **Unaffected Diagrams (now final against `ddb64f9` since Brevo & schema changes are out of scope):**
+  - `01-erd/*` (`ERD_CONCEPTUAL`, `ERD_AUTH_DB`, `ERD_BOOKING_DB`, `ERD_PAYMENT_DB`, `ERD_CHECKIN_DB`, `ERD_NOTIFICATION_DB`)
+  - `03-activity/ACT_OPERATIONS_FLOWS.puml`
+  - `04-sequence/SEQ_BOOKING_PAYMENT_QR.puml`, `SEQ_SAGA_AND_COMPENSATION.puml`, `SEQ_OPERATIONS_B03.puml`
+  - `05-architecture/ARCH_STATE_MACHINES.puml`
+- **Changed Entities & Attributes:** None (`POSTGRESQL_SCHEMA_CHANGED = NO`). Weather forecasts cached in Redis (`weather:v1:{location}:days={n}` and `weather:v1:stale:...`).
+- **Changed Business Workflows:** Added non-blocking Open-Meteo weather advisory and indoor court alternative suggestions during booking and rescheduling. Mailpit finalized as sole SMTP server; Brevo & Gmail SMTP cancelled.
+- **Changed API Contracts:** Added `GET /api/bookings/courts/{court_id}/weather` (`WeatherAdvisoryResponse`).
+- **Changed Event Contracts:** None.
+
+---
+
 ## Standard Template for Future Phases (e.g., B04)
 
 ```markdown

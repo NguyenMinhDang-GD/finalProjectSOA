@@ -18,7 +18,7 @@ This guide partitions the Version B (`upgrade/soa-complete`) diagramming effort 
 - **Source of Truth:** [DIAGRAM_SOURCE_OF_TRUTH.md](file:///c:/Users/Dell/SOA_Final/finalProjectSOA/docs/diagrams/DIAGRAM_SOURCE_OF_TRUTH.md) + `services/*/app/models.py` + `main.py` startup DDL.
 - **Implementation Dependencies:** B01–B03 schema additions (`booking_reschedule_history`, `maintenance_blocks`, `operational_audit_logs`, `payment_attempts`, `reconciliation_cases`, `refund_transactions`, `financial_audit_logs`, `outbox_events`, `inbox_events`).
 - **Priority:** **P1 (High)** — Foundation for all other diagrams.
-- **Expected Future Revisions (B04):** `notification_db` (Brevo tracking) and `booking_db` (optional weather metadata). `auth_db`, `payment_db`, and `checkin_db` are expected to remain stable.
+- **Expected Future Revisions (B04):** None (`POSTGRESQL_SCHEMA_CHANGED = NO`). Brevo tracking was cancelled; Mailpit is final, and Open-Meteo weather uses Redis caching (`weather:v1:*`) without PostgreSQL tables.
 - **Recommended Terminology:** Strictly separate **Physical FK** (solid crow's-foot inside `booking_db`) from **Cross-Service Logical Reference** (dashed `<<logical>>` lines). Never draw cross-database physical foreign keys.
 
 ## Work Package 2: Use Case & Activity Diagrams
@@ -30,7 +30,7 @@ This guide partitions the Version B (`upgrade/soa-complete`) diagramming effort 
 - **Source of Truth:** `frontend/src/App.tsx`, `services/*/app/routers/*.py`, `operations_service.py`, `payment_service.py`.
 - **Implementation Dependencies:** B03 RBAC (`Guest`, `CUSTOMER`, `STAFF`, `ADMIN`) and counter/operational workflows.
 - **Priority:** **P1 (High)**.
-- **Expected Future Revisions (B04):** Use Cases may gain weather alert/notification triggers; existing B03 Activity flows (`ACT_RESCHEDULING`, `ACT_WALKIN_AND_CASH`, `ACT_MAINTENANCE`, `ACT_NO_SHOW_AND_COMPLETE`) are stable.
+- **Expected Future Revisions (B04):** Updated in B04 (`UC_WEATHER`, `UC9`, `ACT_WEATHER_ADVISORY`). Await B04 remote push (`PENDING_PUSH`) before finalizing Use Case and `ACT_CUSTOMER_FLOWS`; `ACT_OPERATIONS_FLOWS` is `READY_TO_DRAW`.
 - **Recommended Terminology:** Use exact actor names (`Guest`, `Customer`, `Staff`, `Admin`) and explicit `<<include>>` / `<<extend>>` stereotypes. Always note Simulated Payment (`MOCK_DEMO` / `SIMULATED_CASH`).
 
 ## Work Package 3: Sequence Diagrams
@@ -38,10 +38,11 @@ This guide partitions the Version B (`upgrade/soa-complete`) diagramming effort 
   - `docs/diagrams/04-sequence/SEQ_BOOKING_PAYMENT_QR.puml`
   - `docs/diagrams/04-sequence/SEQ_SAGA_AND_COMPENSATION.puml`
   - `docs/diagrams/04-sequence/SEQ_OPERATIONS_B03.puml`
-- **Source of Truth:** `services/*/app/routers/*.py`, `services/*/app/services/*.py`, `docs/implementation/B03_EVENT_AND_API_CONTRACTS.md`.
-- **Implementation Dependencies:** P01 Outbox/Inbox, B01 locking & guest auth, B02 Saga/refunds, B03 rescheduling/walk-in/maintenance/lifecycle.
+  - `docs/diagrams/04-sequence/SEQ_WEATHER_OPEN_METEO.puml`
+- **Source of Truth:** `services/*/app/routers/*.py`, `services/*/app/services/*.py`, `docs/implementation/B03_EVENT_AND_API_CONTRACTS.md`, `docs/implementation/B04_WEATHER_API_CONTRACT.md`.
+- **Implementation Dependencies:** P01 Outbox/Inbox, B01 locking & guest auth, B02 Saga/refunds, B03 rescheduling/walk-in/maintenance/lifecycle, B04 Open-Meteo weather advisory.
 - **Priority:** **P2 (Medium-High)**.
-- **Expected Future Revisions (B04):** `notification-service` external adapter step (SMTP Mailpit → Brevo API) in `SEQ_BOOKING_PAYMENT_QR` / `SEQ_OPERATIONS_B03`.
+- **Expected Future Revisions (B04):** Brevo was cancelled; `SEQ_BOOKING_PAYMENT_QR`, `SEQ_SAGA_AND_COMPENSATION`, and `SEQ_OPERATIONS_B03` are `READY_TO_DRAW`. `SEQ_WEATHER_OPEN_METEO` is `PENDING_PUSH` until B04 publication.
 - **Recommended Terminology:** Always show synchronous HTTP calls (`-->` / `->`) distinctly from asynchronous Outbox → RabbitMQ → Inbox transitions. Never show an async side effect before the supporting DB commit.
 
 ## Work Package 4: Component & Deployment Diagrams
@@ -50,7 +51,7 @@ This guide partitions the Version B (`upgrade/soa-complete`) diagramming effort 
 - **Source of Truth:** `docker-compose.yml`, `docker-compose.prod.yml`, `infra/gateway/nginx.conf`.
 - **Implementation Dependencies:** B01 production-like network isolation (`pkb-internal`, `APP_ENV=production`, `VITE_ENABLE_DEMO_CONTROLS=false`).
 - **Priority:** **P2 (Medium)**.
-- **Expected Future Revisions (B04):** Addition of external Brevo API and Weather API nodes in B04.
+- **Expected Future Revisions (B04):** Updated in B04 with external Open-Meteo HTTPS API node (`PENDING_PUSH` until B04 publication; Brevo cancelled).
 - **Recommended Terminology:** Explicitly distinguish Development (`pkb-net`, exposed service ports + Mailpit/Prometheus/Grafana) from Production-like Isolated (`pkb-internal`, only `api-gateway` port exposed).
 
 ## Work Package 5: State Machine & Business Lifecycle Diagrams

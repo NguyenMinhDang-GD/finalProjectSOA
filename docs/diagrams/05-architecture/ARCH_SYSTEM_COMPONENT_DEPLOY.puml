@@ -1,22 +1,24 @@
-' Target branch: upgrade/soa-complete | Baseline commit: 219531abeff4bd78adee175861c67859804b6c08
-' Includes uncommitted B03 changes: Yes | Phase: B00-B03 | Revision: v1.0-b03-draft
-' Sources: docker-compose.yml, docker-compose.prod.yml, infra/gateway/nginx.conf
+' Target branch: upgrade/soa-complete | Baseline commit: 666962975c28f92d1f3837c52a6f74a724d0f88c
+' Includes uncommitted B04 changes: Yes | Phase: B00-B04 | Revision: v1.0-b04-draft
+' Sources: docker-compose.yml, docker-compose.prod.yml, infra/gateway/nginx.conf, services/court-booking-service/app/providers/open_meteo.py
 @startuml ARCH_SYSTEM_CONTEXT
-title System Context Diagram — Pickleball SOA Arena (Version B + B03)
+title System Context Diagram — Pickleball SOA Arena (Version B + B04)
 actor "Guest / Customer" as Customer
 actor "Staff" as Staff
 actor "Admin" as Admin
 
 rectangle "Pickleball SOA Arena" as System {
-  usecase "Court Booking, Rescheduling,\nSimulated Payment, QR Check-in,\nWalk-in, Maintenance & Lifecycle" as Core
+  usecase "Court Booking, Rescheduling,\nSimulated Payment, QR Check-in,\nWalk-in, Maintenance & Weather Advisory" as Core
 }
 
+rectangle "Open-Meteo Weather API\n(External HTTPS, No API Key)" as OpenMeteo
 rectangle "Mailpit (Dev/Test SMTP)" as Mailpit
 rectangle "Prometheus & Grafana\n(Observability)" as Obs
 
 Customer --> System : HTTPS/HTTP via Nginx Gateway
 Staff --> System : Desk Operations & QR Scan
 Admin --> System : Governance, Maintenance & Refunds
+System --> OpenMeteo : HTTPS GET /v1/forecast\n(Advisory only, non-blocking)
 System --> Mailpit : SMTP lifecycle emails
 Obs --> System : Scrapes /metrics endpoints
 @enduml
@@ -38,9 +40,13 @@ package "Microservices" {
 
 package "Infrastructure & Data" {
   database "PostgreSQL 16\n(auth_db, booking_db,\npayment_db, checkin_db,\nnotification_db)" as PG
-  [Redis 7 (Slot Locks)] as RD
+  [Redis 7 (Slot Locks + Weather Cache)] as RD
   [RabbitMQ 3.13\n(pickleball.events + DLQ)] as RMQ
   [Mailpit SMTP] as SMTP
+}
+
+package "External Services" {
+  [Open-Meteo HTTPS API\n(api.open-meteo.com/v1/forecast)] as OM
 }
 
 GW --> FE : Static SPA
@@ -62,6 +68,7 @@ QR --> PG
 NOTIF --> PG
 
 CBS --> RD
+CBS --> OM : HTTPS GET /v1/forecast\n(Advisory only, no API key)
 CBS <--> RMQ : Outbox / Consumers
 PAY <--> RMQ : Outbox / Consumers
 QR <--> RMQ : Outbox / Consumers
@@ -94,5 +101,9 @@ node "Production-Like Isolated Profile (docker-compose.prod.yml, pkb-internal)" 
   PROD_GW --> PROD_FE
   PROD_GW --> PROD_SVC
   PROD_SVC --> PROD_INFRA
+}
+
+node "External Public Internet (Not in Docker)" {
+  artifact "Open-Meteo API\n(https://api.open-meteo.com/v1/forecast)" as EXT_OM
 }
 @enduml

@@ -1,6 +1,6 @@
-' Target branch: upgrade/soa-complete | Baseline commit: 219531abeff4bd78adee175861c67859804b6c08
-' Includes uncommitted B03 changes: Yes | Phase: B00-B03 | Revision: v1.0-b03-draft
-' Sources: services/auth-service/app/services/auth_service.py, services/court-booking-service/app/services/booking_service.py, operations_service.py, services/payment-service/app/services/payment_service.py
+' Target branch: upgrade/soa-complete | Baseline commit: 666962975c28f92d1f3837c52a6f74a724d0f88c
+' Includes uncommitted B04 changes: Yes | Phase: B00-B04 | Revision: v1.0-b04-draft
+' Sources: services/auth-service/app/services/auth_service.py, services/court-booking-service/app/services/booking_service.py, operations_service.py, weather_service.py, services/payment-service/app/services/payment_service.py
 @startuml ACT_AUTH
 title Activity Diagram — Registration & Login
 start
@@ -179,5 +179,37 @@ endif
 if (Original booking was PAID and refund_amount > 0?) then (yes)
   :payment-service consumer creates RefundTransaction (REQUESTED) + FinancialAuditLog;
 endif
+stop
+@enduml
+
+@startuml ACT_WEATHER_ADVISORY
+title Activity Diagram — Non-Blocking Weather Advisory (Open-Meteo)
+start
+:User selects court, play_date, and time slot\n(BookingPage or Reschedule panel);
+:Frontend debounces (150ms) and calls\nGET /api/bookings/courts/{court_id}/weather;
+:Load Court + Location from booking_db & map server-side coordinates;
+:Check Redis fresh cache (weather:v1:{location}:days=7);
+if (Fresh cache hit?) then (yes)
+  :Use cached forecast (cache_status=HIT_FRESH, freshness=FRESH);
+else (no)
+  :Call Open-Meteo HTTPS GET /v1/forecast\n(no API key, no PII, bounded timeout 2s/3s);
+  if (200 OK & valid hourly JSON?) then (yes)
+    :Store fresh cache (30m) + stale cache (6h) in Redis;
+    :Use live forecast (cache_status=MISS_LIVE, freshness=FRESH);
+  else (error / timeout / 429)
+    if (Stale cache available in Redis?) then (yes)
+      :Use stale forecast (cache_status=STALE_FALLBACK, freshness=STALE);
+    else (no)
+      :Return UNAVAILABLE advisory (HTTP 200, forecast_available=false);
+    endif
+  endif
+endif
+if (OUTDOOR court & precipitation_prob >= 30%?) then (yes)
+  :Set advisory_severity (CAUTION or RAIN_WARNING)\n& query available INDOOR courts for slot;
+else (no)
+  :Set advisory_severity = NONE;
+endif
+:Render WeatherAdvisoryCard;
+:Booking & Reschedule CTA remain enabled (never blocked);
 stop
 @enduml
