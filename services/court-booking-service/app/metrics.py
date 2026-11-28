@@ -54,6 +54,42 @@ BOOKINGS_LIFECYCLE_TOTAL = Counter(
     ["status"],
 )
 
+WEATHER_REQUESTS_TOTAL = Counter(
+    "pickleball_weather_requests_total",
+    "Total weather advisory requests",
+    ["cache_status", "severity"],
+)
+
+WEATHER_PROVIDER_REQUESTS_TOTAL = Counter(
+    "pickleball_weather_provider_requests_total",
+    "Total upstream weather provider requests",
+    ["provider", "outcome"],
+)
+
+WEATHER_CACHE_HITS_TOTAL = Counter(
+    "pickleball_weather_cache_hits_total",
+    "Total weather cache lookups",
+    ["layer"],
+)
+
+WEATHER_PROVIDER_FAILURES_TOTAL = Counter(
+    "pickleball_weather_provider_failures_total",
+    "Total upstream weather provider failures",
+    ["provider", "reason"],
+)
+
+WEATHER_PROVIDER_DURATION_SECONDS = Histogram(
+    "pickleball_weather_provider_duration_seconds",
+    "Upstream weather provider latency in seconds",
+    ["provider"],
+)
+
+WEATHER_ADVISORIES_TOTAL = Counter(
+    "pickleball_weather_advisories_total",
+    "Total weather advisories evaluated",
+    ["court_type", "severity"],
+)
+
 OUTBOX_PENDING_GAUGE = Gauge(
     "pickleball_outbox_pending_events",
     "Current number of pending outbox events",

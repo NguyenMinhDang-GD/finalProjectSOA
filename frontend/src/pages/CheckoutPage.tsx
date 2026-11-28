@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button';
 import { AlertBanner, ConfirmDialog, LoadingSkeleton } from '../components/ui/FeedbackStates';
 import { QrTicketCard } from '../components/ui/QrTicketCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { WeatherAdvisoryCard } from '../components/WeatherAdvisoryCard';
 import { useAuth } from '../context/AuthContext';
 import { AvailabilityResponse, BookingOrder, CancellationQuote, CheckinTicket, PaymentTransaction, RefundTransaction, RescheduleQuote } from '../types';
 
@@ -501,6 +502,14 @@ export const CheckoutPage: React.FC = () => {
                     </div>
                   ))}
                 </div>
+              )}
+              {rescheduleCourtId && rescheduleHour !== null && (
+                <WeatherAdvisoryCard
+                  courtId={rescheduleCourtId}
+                  playDate={rescheduleDate}
+                  startHour={rescheduleHour}
+                  endHour={rescheduleHour + 1}
+                />
               )}
               {rescheduleQuote && (
                 <div className="p-3 rounded-xl bg-warm-white border border-[#DCDCD2] text-xs space-y-2">

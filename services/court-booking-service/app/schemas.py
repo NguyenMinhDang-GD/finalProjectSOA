@@ -375,3 +375,36 @@ class OperationalAuditLogResponse(BaseModel):
     correlation_id: str | None
     metadata_json: dict
     created_at: datetime
+
+
+class IndoorCourtRecommendationItem(BaseModel):
+    court_id: uuid.UUID
+    court_name: str
+    branch_name: str = ""
+    location_name: str = ""
+    total_price: float
+
+
+class WeatherAdvisoryResponse(BaseModel):
+    court_id: uuid.UUID
+    court_name: str
+    court_type: str
+    location_name: str = ""
+    play_date: date
+    start_hour: int
+    end_hour: int
+    forecast_available: bool
+    weather_condition: str | None = None
+    temperature_min_c: float | None = None
+    temperature_max_c: float | None = None
+    max_precipitation_probability: int | None = None
+    total_precipitation_mm: float | None = None
+    max_wind_speed_kmh: float | None = None
+    advisory_severity: str  # NONE | CAUTION | RAIN_WARNING | UNAVAILABLE
+    advisory_message: str
+    provider: str = "OPEN_METEO"
+    retrieved_at: str | None = None
+    cache_status: str = "UNAVAILABLE"
+    freshness_status: str = "UNAVAILABLE"
+    attribution: str = "Dữ liệu thời tiết từ Open-Meteo (open-meteo.com)"
+    indoor_alternatives: list[IndoorCourtRecommendationItem] = []

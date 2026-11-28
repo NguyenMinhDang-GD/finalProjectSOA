@@ -34,6 +34,7 @@ from app.schemas import (
     RescheduleQuoteRequest,
     RescheduleQuoteResponse,
     WalkInBookingRequest,
+    WeatherAdvisoryResponse,
 )
 from app.security import (
     get_current_claims,
@@ -58,6 +59,7 @@ from app.services.operations_service import (
     record_operational_audit,
     reschedule_booking,
 )
+from app.services.weather_service import get_court_weather_advisory
 
 router = APIRouter(prefix="/api/bookings", tags=["Bookings"])
 
@@ -637,3 +639,22 @@ async def admin_list_operational_audit(
         stmt = stmt.where(OperationalAuditLog.entity_id == entity_id.strip())
     rows = (await db.scalars(stmt)).all()
     return [OperationalAuditLogResponse.model_validate(r) for r in rows]
+
+
+@router.get("/courts/{court_id}/weather", response_model=WeatherAdvisoryResponse)
+async def get_court_weather(
+    court_id: uuid.UUID,
+    request: Request,
+    play_date: date = Query(...),
+    start_hour: int = Query(..., ge=5, le=22),
+    end_hour: int = Query(..., ge=6, le=23),
+    db: AsyncSession = Depends(get_db),
+):
+    return await get_court_weather_advisory(
+        db,
+        request.app.state.redis,
+        court_id=court_id,
+        play_date=play_date,
+        start_hour=start_hour,
+        end_hour=end_hour,
+    )

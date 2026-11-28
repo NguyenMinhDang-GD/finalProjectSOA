@@ -26,6 +26,16 @@ class Settings(BaseSettings):
     lock_ttl_seconds: int = 900  # 15 minutes
     reschedule_cutoff_hours: int = 2
     no_show_grace_minutes: int = 30
+    weather_enabled: bool = True
+    weather_provider: str = "OPEN_METEO"
+    weather_base_url: str = "https://api.open-meteo.com/v1/forecast"
+    weather_forecast_days: int = 7
+    weather_cache_ttl_seconds: int = 1800
+    weather_stale_max_seconds: int = 21600
+    weather_connect_timeout_seconds: float = 2.0
+    weather_read_timeout_seconds: float = 3.0
+    weather_caution_percent: int = 30
+    weather_rain_warning_percent: int = 60
 
     @property
     def cors_origins_list(self) -> list[str]:

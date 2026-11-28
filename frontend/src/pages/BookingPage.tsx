@@ -24,6 +24,7 @@ import courtOutdoorImg from '../assets/images/court-outdoor.webp';
 import { Button } from '../components/ui/Button';
 import { AlertBanner, EmptyState, LoadingSkeleton } from '../components/ui/FeedbackStates';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { WeatherAdvisoryCard } from '../components/WeatherAdvisoryCard';
 import { useAuth } from '../context/AuthContext';
 import { AvailabilityResponse, BookingOrder, BranchItem, CourtAvailability } from '../types';
 
@@ -681,6 +682,18 @@ export const BookingPage: React.FC = () => {
               <Info className="w-4 h-4 text-court shrink-0 mt-0.5" aria-hidden="true" />
               <span>Chọn 1 đến 6 khung giờ liên tiếp trên bảng lịch để giữ chỗ.</span>
             </div>
+          )}
+
+          {selectedCourt && selectedHours.length > 0 && (
+            <WeatherAdvisoryCard
+              courtId={selectedCourt.court.id}
+              playDate={playDate}
+              startHour={selectedHours[0]}
+              endHour={selectedHours[selectedHours.length - 1] + 1}
+              onSelectAlternativeCourt={(altCourtId) => {
+                setSelectedCourtId(altCourtId);
+              }}
+            />
           )}
 
           <form onSubmit={handleCreateBooking} className="space-y-3.5">

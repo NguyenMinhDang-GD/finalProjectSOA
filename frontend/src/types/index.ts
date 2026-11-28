@@ -344,3 +344,36 @@ export interface NotificationLog {
   sent_at: string | null;
   created_at: string;
 }
+
+export interface IndoorCourtRecommendation {
+  court_id: string;
+  court_name: string;
+  branch_name: string;
+  location_name: string;
+  total_price: number;
+}
+
+export interface WeatherAdvisory {
+  court_id: string;
+  court_name: string;
+  court_type: 'INDOOR' | 'OUTDOOR';
+  location_name: string;
+  play_date: string;
+  start_hour: number;
+  end_hour: number;
+  forecast_available: boolean;
+  weather_condition: string | null;
+  temperature_min_c: number | null;
+  temperature_max_c: number | null;
+  max_precipitation_probability: number | null;
+  total_precipitation_mm: number | null;
+  max_wind_speed_kmh: number | null;
+  advisory_severity: 'NONE' | 'CAUTION' | 'RAIN_WARNING' | 'UNAVAILABLE';
+  advisory_message: string;
+  provider: string;
+  retrieved_at: string | null;
+  cache_status: string;
+  freshness_status: string;
+  attribution: string;
+  indoor_alternatives: IndoorCourtRecommendation[];
+}
