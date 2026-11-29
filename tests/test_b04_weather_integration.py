@@ -162,6 +162,15 @@ raw = {
 parsed = _parse_open_meteo_payload(raw, location_key='k', latitude=10.74, longitude=106.72, retrieved_at_iso='2026-12-01T00:00:00Z')
 ok, tmin, tmax, mprob, totp, mwind, cond = _select_interval_metrics(parsed.hourly, d, 16, 18)
 assert ok and tmin == 29.0 and tmax == 30.0 and mprob == 70 and round(totp, 2) == 4.6 and mwind == 14.5, (ok, tmin, tmax, mprob, totp, mwind)
+# B05-01: off-by-one proof (16:00=25%, 17:00=70%, 18:00=10%)
+ok1, _, _, mprob1, totp1, *_ = _select_interval_metrics(parsed.hourly, d, 16, 17)
+assert ok1 and mprob1 == 70 and round(totp1, 2) == 1.2, (ok1, mprob1, totp1)
+ok2, _, _, mprob2, totp2, *_ = _select_interval_metrics(parsed.hourly, d, 17, 18)
+assert ok2 and mprob2 == 10 and round(totp2, 2) == 3.4, (ok2, mprob2, totp2)
+# Missing end-boundary sample (18:00 absent -> 17:00-18:00 must be unavailable, never fallback to 17:00)
+hourly_no_18 = {k: v for k, v in parsed.hourly.items() if k != '2026-12-01T18:00'}
+ok_miss, *_ = _select_interval_metrics(hourly_no_18, d, 17, 18)
+assert ok_miss is False, ok_miss
 
 # WT18: None precip probability must not become 0
 raw_null = {

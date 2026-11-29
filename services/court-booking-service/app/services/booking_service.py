@@ -850,6 +850,33 @@ async def confirm_booking_paid(event_data: dict, redis_client: Redis) -> None:
             await db.commit()
             return
 
+        ev_rev = event_data.get("booking_revision")
+        if ev_rev is None:
+            if order.booking_revision > 1:
+                await _record_confirmation_failure(
+                    db,
+                    order.id,
+                    booking_code,
+                    event_data,
+                    f"MISSING_PAYMENT_REVISION_ON_v{order.booking_revision}",
+                    correlation_id,
+                    event_id,
+                )
+                await db.commit()
+                return
+        elif int(ev_rev) < order.booking_revision:
+            await _record_confirmation_failure(
+                db,
+                order.id,
+                booking_code,
+                event_data,
+                f"STALE_PAYMENT_REVISION_v{ev_rev}_vs_v{order.booking_revision}",
+                correlation_id,
+                event_id,
+            )
+            await db.commit()
+            return
+
         now_utc = datetime.now(timezone.utc)
         try:
             async with db.begin_nested():

@@ -186,26 +186,26 @@ def _select_interval_metrics(
     for hr in range(start_hour, end_hour):
         ts_key = f"{date_str}T{hr:02d}:00"
         entry = hourly.get(ts_key)
-        if not entry:
-            continue
-        if entry.get("temperature_2m") is not None:
-            temps.append(float(entry["temperature_2m"]))
-        if entry.get("precipitation_probability") is not None:
-            probs.append(int(round(float(entry["precipitation_probability"]))))
-        if entry.get("wind_speed_10m") is not None:
-            winds.append(float(entry["wind_speed_10m"]))
-        if entry.get("weather_code") is not None:
-            codes.append(int(entry["weather_code"]))
+        if entry:
+            if entry.get("temperature_2m") is not None:
+                temps.append(float(entry["temperature_2m"]))
+            if entry.get("wind_speed_10m") is not None:
+                winds.append(float(entry["wind_speed_10m"]))
+            if entry.get("weather_code") is not None:
+                codes.append(int(entry["weather_code"]))
 
-        # Open-Meteo hourly precipitation represents the preceding hour's accumulation.
-        # For playing hour [hr:00, (hr+1):00), check (hr+1):00 first (or next day 00:00 if hr==23).
+        # Open-Meteo hourly precipitation AND precipitation_probability both refer to the preceding hour.
+        # For playing hour [hr:00, (hr+1):00), sample (hr+1):00 (or next day 00:00 if hr==23) without fallback to hr:00.
         if hr < 23:
             next_key = f"{date_str}T{hr + 1:02d}:00"
         else:
             next_key = f"{(play_date + timedelta(days=1)).isoformat()}T00:00"
-        p_entry = hourly.get(next_key) or entry
-        if p_entry.get("precipitation") is not None:
-            precips.append(float(p_entry["precipitation"]))
+        p_entry = hourly.get(next_key)
+        if p_entry:
+            if p_entry.get("precipitation_probability") is not None:
+                probs.append(int(round(float(p_entry["precipitation_probability"]))))
+            if p_entry.get("precipitation") is not None:
+                precips.append(float(p_entry["precipitation"]))
 
     if not probs and not temps:
         return False, None, None, None, None, None, "Không xác định"

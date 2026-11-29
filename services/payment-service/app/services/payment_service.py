@@ -798,6 +798,7 @@ async def confirm_payment_idempotent(
             "paid_at": now_utc.isoformat(),
             "expected_amount": expected_vnd,
             "received_amount": cumulative_received,
+            "booking_revision": tx.booking_revision,
             **snapshot,
         },
     )
@@ -1065,6 +1066,29 @@ async def update_reconciliation_case(
     resolution_note: str,
     actor_email: str,
 ) -> ReconciliationCaseResponse:
+    # Acquire parent PaymentTransaction lock BEFORE locking ReconciliationCase to serialize
+    # concurrent multi-case resolutions on the same booking_code and prevent deadlocks.
+    case_meta = await db.execute(
+        select(ReconciliationCase.payment_id, ReconciliationCase.booking_code).where(ReconciliationCase.id == case_id)
+    )
+    meta_row = case_meta.first()
+    if not meta_row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy hồ sơ đối soát")
+
+    tx = None
+    if meta_row.payment_id:
+        tx = await db.scalar(
+            select(PaymentTransaction)
+            .where(PaymentTransaction.id == meta_row.payment_id)
+            .with_for_update()
+        )
+    elif meta_row.booking_code:
+        tx = await db.scalar(
+            select(PaymentTransaction)
+            .where(PaymentTransaction.booking_code == meta_row.booking_code)
+            .with_for_update()
+        )
+
     case = await db.scalar(
         select(ReconciliationCase)
         .where(ReconciliationCase.id == case_id)
@@ -1093,15 +1117,37 @@ async def update_reconciliation_case(
                     RefundTransaction.status == "SUCCEEDED",
                 )
             )
+            resolved_cases = (
+                await db.scalars(
+                    select(ReconciliationCase).where(
+                        ReconciliationCase.booking_code == case.booking_code,
+                        ReconciliationCase.id != case.id,
+                        ReconciliationCase.status == "RESOLVED",
+                        ReconciliationCase.resolution_action.in_(tuple(refund_actions)),
+                    )
+                )
+            ).all()
+            already_allocated = sum(
+                (
+                    rc.received_amount
+                    if rc.case_type in ("LATE_PAYMENT", "CONFIRMATION_FAILED", "DUPLICATE_PAYMENT")
+                    else abs(rc.discrepancy_amount)
+                )
+                for rc in resolved_cases
+            )
+            unallocated_refunded = max(0, int(succeeded_refunded or 0) - already_allocated)
             required_refund = (
                 case.received_amount
                 if case.case_type in ("LATE_PAYMENT", "CONFIRMATION_FAILED", "DUPLICATE_PAYMENT")
                 else abs(case.discrepancy_amount)
             )
-            if int(succeeded_refunded or 0) <= 0 or int(succeeded_refunded or 0) < required_refund:
+            if unallocated_refunded <= 0 or unallocated_refunded < required_refund:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
-                    detail=f"Chưa có giao dịch hoàn tiền SUCCEEDED đủ số tiền ({int(succeeded_refunded or 0):,}đ / cần {required_refund:,}đ) để đóng đối soát",
+                    detail=(
+                        f"Chưa có giao dịch hoàn tiền SUCCEEDED chưa phân bổ đủ số tiền "
+                        f"({unallocated_refunded:,}đ khả dụng / cần {required_refund:,}đ) để đóng đối soát"
+                    ),
                 )
         elif action == "TOP_UP_COMPLETED":
             tx_check = await db.scalar(

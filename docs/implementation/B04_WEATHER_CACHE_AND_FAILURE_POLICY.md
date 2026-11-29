@@ -3,8 +3,8 @@
 ## 1. Vietnam Timezone & Interval Alignment
 - All timestamps are requested in `Asia/Ho_Chi_Minh`.
 - For booking interval `[start_hour, end_hour)` on `play_date`:
-  - `temperature_2m`, `precipitation_probability`, `wind_speed_10m`, and `weather_code` are aggregated across `hr in range(start_hour, end_hour)`.
-  - Open-Meteo `precipitation` represents preceding-hour accumulation, so hour `hr`'s playing rainfall aligns to `(hr + 1):00` (falling back to `hr:00` if missing).
+  - Instantaneous variables (`temperature_2m`, `wind_speed_10m`, and `weather_code`) are sampled at `hr:00` across `hr in range(start_hour, end_hour)`.
+  - Open-Meteo `precipitation` and `precipitation_probability` both refer to the preceding hour, so playing hour `[hr:00, (hr + 1):00)` samples `(hr + 1):00` (or next day `00:00` for `hr == 23`) without falling back to `hr:00` if the end-boundary sample is missing.
 - Null `precipitation_probability` values are never treated as `0`; missing hours/out-of-horizon dates return `forecast_available=False`, `advisory_severity="UNAVAILABLE"`.
 
 ## 2. Redis Caching
