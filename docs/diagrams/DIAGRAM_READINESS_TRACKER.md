@@ -3,7 +3,8 @@
 **Target Branch:** `upgrade/soa-complete`
 **Accepted B03 Published Baseline Commit:** `ddb64f9cc31e2e32e152ddb6ce44b20ab1ee5ab3` (`soa-b03-checkpoint`)
 **Accepted B04 Implementation Baseline Commit:** `707d79d9d09223216c40664e66bdce8000ab0260` (`soa-b04-checkpoint`, `POSTGRESQL_SCHEMA_CHANGED = NO`)
-**Remote Status:** Accepted B01–B04 implementation and diagram sources are published on `origin/upgrade/soa-complete` (`https://github.com/NguyenMinhDang-GD/finalProjectSOA/tree/upgrade/soa-complete/docs/diagrams`).
+**Accepted B05 Final Source Baseline Commit:** `b1522c45cbf6bc6419ed94b2710afff3d5c3af7e` (`soa-b05-checkpoint`, `POSTGRESQL_SCHEMA_CHANGED = NO`)
+**Remote Status:** Accepted B01–B05 implementation and diagram sources are published and frozen on `origin/upgrade/soa-complete` (`https://github.com/NguyenMinhDang-GD/finalProjectSOA/tree/upgrade/soa-complete/docs/diagrams`).
 **PlantUML Validation:** Verified `16` `.puml` files, `41/41` diagram blocks using PlantUML `v1.2024.8` + Java `26.0.2.1` + Graphviz `2.44.1` (`CHECKONLY_EXIT=0`, `RENDER_EXIT=0`).
 
 ## Readiness Status Legend

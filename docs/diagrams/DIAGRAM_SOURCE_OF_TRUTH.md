@@ -2,7 +2,8 @@
 
 **Branch:** `upgrade/soa-complete`
 **Accepted B03 Published Baseline Commit:** `ddb64f9cc31e2e32e152ddb6ce44b20ab1ee5ab3` (`soa-b03-checkpoint`)
-**Current Phase:** B04 (Real Open-Meteo Weather Advisory + Mailpit Notification Finalization; `POSTGRESQL_SCHEMA_CHANGED = NO`; Brevo/Gmail SMTP cancelled).
+**Accepted B05 Final Source Baseline Commit:** `b1522c45cbf6bc6419ed94b2710afff3d5c3af7e` (`soa-b05-checkpoint`)
+**Current Phase:** B06 Final Academic Release Freeze (`POSTGRESQL_SCHEMA_CHANGED = NO`; 16 `.puml` files / 41 diagram blocks unchanged from B04/B05).
 
 ---
 
