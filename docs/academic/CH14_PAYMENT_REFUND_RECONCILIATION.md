@@ -6,8 +6,9 @@
 > **Công bố bắt buộc:** Toàn bộ giao dịch trong `payment-service` sử dụng `SIMULATED_GATEWAY` (`MOCK_DEMO`) và `SIMULATED_COUNTER` (`SIMULATED_CASH`). Không kết nối ngân hàng hay tiền thật.
 
 ## Vòng đời Thanh toán & Đối soát (`payment-service/app/services/payment_service.py`)
-1. **Khởi tạo (`create_or_get_payment`):** Gọi `/api/bookings/internal/{code}/authorize` kiểm tra chủ sở hữu/guest token, tạo `PaymentTransaction(PENDING)` với `expected_amount` và `booking_revision`.
-2. **Webhook HMAC & Thử lại (`confirm_payment_idempotent`):**
+1. **Khởi tạo (`create_or_get_payment`) & Hiển thị QR (`SimulatedPaymentQRCard`):** Gọi `/api/bookings/internal/{code}/authorize` kiểm tra chủ sở hữu/guest token, tạo `PaymentTransaction(PENDING)` với `expected_amount` và `booking_revision`. Mặc định (`ENABLE_VIETQR_DEMO_IMAGE=false`) hiển thị mã QR mô phỏng cục bộ (`PKB-DEMO-PAYMENT|...`); khi bật `ENABLE_VIETQR_DEMO_IMAGE=true` (ở `MOCK_DEMO` non-prod với cấu hình hợp lệ) sẽ hiển thị ảnh VietQR Quick Link `compact2.png` từ `img.vietqr.io` kèm fallback tự động về QR cục bộ nếu mất mạng. VietQR Quick Link chỉ phục vụ hiển thị minh họa, **không** tự động xác nhận giao dịch ngân hàng.
+2. **Thanh toán giả lập cho Customer/Guest (`execute_customer_demo_checkout` -> `POST /api/payments/demo-checkout/{code}`):** Chỉ bật khi `PAYMENT_MODE=MOCK_DEMO`, `ENABLE_DEMO_WEBHOOK=true`, `APP_ENV != production`. Xác thực chủ sở hữu hoặc `X-Guest-Token` (`require_owner=True`), từ chối đơn `EXPIRED`/`CANCELLED`, tự lấy `expected_amount` và `booking_revision` từ server rồi gọi `confirm_payment_idempotent` (`SIMULATED_GATEWAY`). Các kịch bản nâng cao (`UNDERPAID`/`OVERPAID`/`LATE`/`FAILED`) trên `/simulate/{code}` vẫn giới hạn cho `STAFF`/`ADMIN`.
+3. **Webhook HMAC & Thử lại (`confirm_payment_idempotent`):**
    - Xác thực `X-Webhook-Signature` (`HMAC-SHA256` trên `booking_code:amount:provider_tx_id`).
    - Ghi nhận từng lần thử vào `PaymentAttempt`, cộng dồn `received_amount`.
    - **Thiếu tiền (`UNDERPAYMENT`):** Giữ trạng thái `FAILED`/`PENDING`, mở `ReconciliationCase(UNDERPAYMENT)`.

@@ -72,3 +72,6 @@ This guide partitions the Version B (`upgrade/soa-complete`) diagramming effort 
    java -jar plantuml.jar -tpng docs/diagrams/**/*.puml
    ```
    *(Note: Java JDK is installed on this workstation, but `plantuml.jar` is not pre-installed in PATH.)*
+
+## Cập nhật v1.1 (`soa-final-academic-v1.1`)
+- Nhóm chỉ cần cập nhật lại tối đa 4 block sơ đồ bị ảnh hưởng (`UC_GUEST_AND_CUSTOMER`, `SEQ_PAYMENT_AND_TICKET`, `ARCH_SYSTEM_CONTEXT`, `ARCH_COMPONENT`) để phản ánh endpoint `POST /api/payments/demo-checkout/{code}` và tùy chọn hiển thị ảnh `img.vietqr.io compact2.png` (display-only, có fallback cục bộ). Các sơ đồ ERD, State Machine, Saga/Compensation và Open-Meteo không thay đổi.

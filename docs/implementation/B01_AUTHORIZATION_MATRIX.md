@@ -9,6 +9,7 @@
 | `POST /api/bookings/{code}/cancel` | `401` | Matching booking (`PENDING_PAYMENT`) | Own (`PENDING_PAYMENT`) | `403` | `403` (use `/admin/{code}/cancel`) |
 | `POST /api/payments/create`, `GET /api/payments/booking/{code}` | `401` | Matching booking only | Own only | Allow | Allow |
 | `POST /api/payments/simulate-webhook/{code}` | `403` | `403` | `403` | Allow (non-prod only) | Allow (non-prod only) |
+| `POST /api/payments/demo-checkout/{code}` | `401` | Matching booking (`MOCK_DEMO`, non-prod only) | Own only (`MOCK_DEMO`, non-prod only) | `403` (unless owner) | `403` (unless owner) |
 | `POST /api/payments/webhook` | HMAC-SHA256 | HMAC-SHA256 | HMAC-SHA256 | HMAC-SHA256 | HMAC-SHA256 |
 | `GET /api/checkin/ticket/{code}` | `401` | Matching booking only | Own only | Allow | Allow |
 | `POST /api/checkin/scan`, `GET /api/checkin/logs` | `401` | `401` | `403` | Allow | Allow |

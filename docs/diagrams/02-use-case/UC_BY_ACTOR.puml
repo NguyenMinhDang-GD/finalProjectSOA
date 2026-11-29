@@ -14,7 +14,7 @@ rectangle "Public & Customer Flows" {
   usecase "Register / Login\n(POST /api/auth/register, /login)" as UC2
   usecase "Create Booking\n(POST /api/bookings)" as UC3
   usecase "Lookup Booking & QR\n(GET /api/bookings/lookup/{code},\n/api/checkin/ticket/{code})" as UC4
-  usecase "Create Payment & Demo Webhook\n(POST /api/payments/create, /retry)" as UC5
+  usecase "Create Payment & Demo Checkout\n(POST /api/payments/create,\n/demo-checkout, /retry)" as UC5
   usecase "Quote & Reschedule Booking\n(POST /api/bookings/{code}/reschedule*)" as UC6
   usecase "Quote & Cancel Booking\n(GET /cancellation-quote, POST /cancel)" as UC7
   usecase "View My Bookings\n(GET /api/bookings/my)" as UC8

@@ -12,6 +12,7 @@ rectangle "Pickleball SOA Arena" as System {
 }
 
 rectangle "Open-Meteo Weather API\n(External HTTPS, No API Key)" as OpenMeteo
+rectangle "VietQR Quick Link\n(img.vietqr.io, Optional Display-Only)" as VietQR
 rectangle "Mailpit (Dev/Test SMTP)" as Mailpit
 rectangle "Prometheus & Grafana\n(Observability)" as Obs
 
@@ -19,6 +20,7 @@ Customer --> System : HTTPS/HTTP via Nginx Gateway
 Staff --> System : Desk Operations & QR Scan
 Admin --> System : Governance, Maintenance & Refunds
 System --> OpenMeteo : HTTPS GET /v1/forecast\n(Advisory only, non-blocking)
+Customer ..> VietQR : Optional HTTPS compact2.png\n(QR image only, offline fallback)
 System --> Mailpit : SMTP lifecycle emails
 Obs --> System : Scrapes /metrics endpoints
 @enduml
@@ -47,9 +49,11 @@ package "Infrastructure & Data" {
 
 package "External Services" {
   [Open-Meteo HTTPS API\n(api.open-meteo.com/v1/forecast)] as OM
+  [VietQR Quick Link\n(img.vietqr.io compact2.png, Optional)] as VQR
 }
 
 GW --> FE : Static SPA
+FE ..> VQR : Optional compact2.png\n(ENABLE_VIETQR_DEMO_IMAGE=true)
 GW --> AUTH : /api/auth/*
 GW --> CBS : /api/branches, /locations,\n/courts, /pricing-rules, /bookings
 GW --> PAY : /api/payments/*

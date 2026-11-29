@@ -53,9 +53,15 @@ Client -> PAY : POST /api/payments/create
 PAY -> CBS : POST /api/bookings/internal/{code}/authorize
 CBS --> PAY : { authorized: true, total_amount }
 PAY -> PDB : INSERT PaymentTransaction (PENDING)
-PAY --> Client : 201 PaymentResponse (DEMO QR)
+note right of PAY: Default local non-financial QR;\nif ENABLE_VIETQR_DEMO_IMAGE=true -> img.vietqr.io compact2.png (display-only)
+PAY --> Client : 201 PaymentResponse (qr_image_url)
 
-Client -> PAY : POST /api/payments/webhook (X-Webhook-Signature)
+alt Customer/Guest Demo Checkout (MOCK_DEMO, non-prod)
+  Client -> PAY : POST /api/payments/demo-checkout/{code} (JWT / X-Guest-Token)
+  PAY -> CBS : POST /api/bookings/internal/{code}/authorize (require_owner=true)
+else Signed Provider Webhook
+  Client -> PAY : POST /api/payments/webhook (X-Webhook-Signature)
+end
 PAY -> PDB : BEGIN; Update status=SUCCEEDED, insert PaymentAttempt & Outbox(payment.succeeded); COMMIT
 PAY --> Client : 200 PaymentResponse
 

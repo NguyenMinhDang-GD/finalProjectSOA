@@ -15,6 +15,7 @@
 - `GET /api/payments/booking/{booking_code}/refunds`
 - `POST /api/payments/booking/{booking_code}/retry`
 - `POST /api/payments/simulate/{booking_code}` (`STAFF`/`ADMIN`/internal key, non-prod only)
+- `POST /api/payments/demo-checkout/{booking_code}` (booking owner Customer or Guest with valid `X-Guest-Token`, `MOCK_DEMO` + non-prod only; server-derived amount & revision)
 - `POST /api/payments/refunds/callback` (`X-Webhook-Signature`)
 - `POST /api/payments/internal/refunds` (`X-Internal-Key`)
 - `GET /api/payments/admin/transactions` (`ADMIN`)

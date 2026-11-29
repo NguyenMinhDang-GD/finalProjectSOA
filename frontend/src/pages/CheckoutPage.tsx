@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Check, CheckCircle2, Clock, Copy, Mail, ShieldAlert, XCircle, Zap } from 'lucide-react';
+import { CheckCircle2, Clock, Mail, ShieldAlert, XCircle, Zap } from 'lucide-react';
 import { apiRequest, formatDateVN, formatHourRange, formatVND } from '../api/client';
 import { Button } from '../components/ui/Button';
 import { AlertBanner, ConfirmDialog, LoadingSkeleton } from '../components/ui/FeedbackStates';
 import { QrTicketCard } from '../components/ui/QrTicketCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { CheckoutStepper } from '../components/CheckoutStepper';
+import { SimulatedPaymentQRCard } from '../components/SimulatedPaymentQRCard';
 import { WeatherAdvisoryCard } from '../components/WeatherAdvisoryCard';
 import { useAuth } from '../context/AuthContext';
 import { AvailabilityResponse, BookingOrder, CancellationQuote, CheckinTicket, PaymentTransaction, RefundTransaction, RescheduleQuote } from '../types';
@@ -29,6 +31,7 @@ export const CheckoutPage: React.FC = () => {
   const [error, setError] = useState('');
   const [pollWarning, setPollWarning] = useState('');
   const [simulating, setSimulating] = useState(false);
+  const [demoPaying, setDemoPaying] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
@@ -213,6 +216,25 @@ export const CheckoutPage: React.FC = () => {
     }
   };
 
+  const handleCustomerDemoCheckout = async () => {
+    if (!bookingCode || demoPaying) return;
+    setDemoPaying(true);
+    setError('');
+    try {
+      await apiRequest<PaymentTransaction>(
+        `/api/payments/demo-checkout/${bookingCode}`,
+        { method: 'POST' },
+        bookingCode
+      );
+      window.setTimeout(() => loadData(), 350);
+      window.setTimeout(() => loadData(), 1200);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể thực hiện thanh toán giả lập');
+    } finally {
+      setDemoPaying(false);
+    }
+  };
+
   const handleRetryPayment = async () => {
     if (!bookingCode) return;
     setRetrying(true);
@@ -338,48 +360,16 @@ export const CheckoutPage: React.FC = () => {
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const ss = String(secondsLeft % 60).padStart(2, '0');
 
-  const stepIndex =
-    booking.status === 'PAID' && ticket
-      ? 4
-      : booking.status === 'PAID'
-      ? 3
-      : payment?.status === 'SUCCEEDED'
-      ? 2
-      : 1;
-
-  const steps = ['Giữ chỗ', 'Thanh toán giả lập', 'Xác nhận đơn', 'Vé QR sẵn sàng'];
-
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-5">
       {/* Truthful Asynchronous SOA Progress Strip (hidden on terminal cancel/expire) */}
       {booking.status !== 'CANCELLED' && booking.status !== 'EXPIRED' && (
-        <nav
-          aria-label="Tiến trình xử lý đơn"
-          className="bg-white rounded-2xl border border-[#CFCFC4] px-4 py-3 no-print"
-        >
-          <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            {steps.map((label, idx) => {
-              const num = idx + 1;
-              const done = stepIndex > num || (num === 4 && stepIndex === 4);
-              const active = stepIndex === num && !done;
-              return (
-                <li
-                  key={label}
-                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border ${
-                    done
-                      ? 'bg-[#E6F4EC] border-[#A7D7BA] text-[#14532D] font-semibold'
-                      : active
-                      ? 'bg-court text-white border-court font-semibold'
-                      : 'bg-warm-white border-[#E5E5DC] text-court-muted'
-                  }`}
-                >
-                  <span className="font-mono text-[11px] font-bold">0{num}</span>
-                  <span className="truncate">{label}</span>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+        <CheckoutStepper
+          bookingStatus={booking.status}
+          paymentStatus={payment?.status}
+          hasTicket={Boolean(ticket)}
+          isSubmittingPayment={demoPaying || simulating}
+        />
       )}
 
       {error && <AlertBanner tone="error">{error}</AlertBanner>}
@@ -630,7 +620,7 @@ export const CheckoutPage: React.FC = () => {
             <div className="bg-court text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="text-xs uppercase tracking-[0.16em] text-ball-lime font-bold">
-                  Chờ thanh toán chuyển khoản
+                  Chờ thanh toán giả lập
                 </div>
                 <h1 className="text-lg sm:text-xl font-bold font-mono mt-0.5">
                   {booking.booking_code}
@@ -693,7 +683,7 @@ export const CheckoutPage: React.FC = () => {
                   <span className="font-semibold">{booking.customer_name}</span>
                 </div>
                 <div className="flex justify-between pt-3 border-t border-[#ECEBE2] text-base items-baseline">
-                  <span className="font-bold text-charcoal">Số tiền cần chuyển:</span>
+                  <span className="font-bold text-charcoal">Số tiền thanh toán (mô phỏng):</span>
                   <span className="font-mono font-extrabold text-lg text-court tabular-nums">
                     {formatVND(booking.total_amount)}
                   </span>
@@ -712,27 +702,25 @@ export const CheckoutPage: React.FC = () => {
               </div>
 
               {/* Simulated Payment QR Panel (Non-financial Demo Only) */}
-              <div className="bg-warm-white rounded-2xl border border-[#D4D6CD] p-5 text-center">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-950 text-[11px] font-bold uppercase tracking-wide mb-2">
-                  THANH TOÁN GIẢ LẬP • KHÔNG PHẢI TIỀN THẬT
-                </div>
-                <h2 className="text-sm font-bold text-charcoal mb-3">
-                  Mã QR Mô phỏng Trình diễn (Không kết nối ngân hàng thật)
-                </h2>
-                {payment?.qr_image_url ? (
-                  <div className="bg-white p-3 rounded-xl border border-[#D4D6CD] inline-block shadow-sm">
-                    <img
-                      src={payment.qr_image_url}
-                      alt={`Mã QR thanh toán giả lập đơn ${booking.booking_code}`}
-                      className="w-52 h-56 object-contain block"
-                    />
-                  </div>
-                ) : (
-                  <div className="h-52 flex items-center justify-center text-sm text-court-muted">
-                    Đang tạo phiên thanh toán giả lập...
-                  </div>
-                )}
-
+              <SimulatedPaymentQRCard
+                bookingCode={booking.booking_code}
+                amountVnd={booking.total_amount}
+                referenceCode={payment?.transfer_content || `PKB ${booking.booking_code}`}
+                qrImageUrl={payment?.qr_image_url}
+                paymentMode={payment?.payment_mode}
+                provider={payment?.provider}
+                copied={copied}
+                onCopyReference={handleCopyTransfer}
+                canDemoCheckout={
+                  (!user || user.role === 'CUSTOMER') &&
+                  payment?.payment_mode === 'MOCK_DEMO' &&
+                  import.meta.env.VITE_ENABLE_DEMO_CONTROLS !== 'false' &&
+                  (payment?.status === 'PENDING' || payment?.status === 'FAILED') &&
+                  booking.status === 'PENDING_PAYMENT'
+                }
+                demoCheckoutLoading={demoPaying}
+                onDemoCheckout={handleCustomerDemoCheckout}
+              >
                 {payment?.status === 'FAILED' && (
                   <div className="mt-4 text-left space-y-2">
                     <AlertBanner tone="error" title="Thanh toán giả lập thất bại">
@@ -758,35 +746,7 @@ export const CheckoutPage: React.FC = () => {
                     </AlertBanner>
                   </div>
                 )}
-
-                <div className="mt-4 bg-white rounded-xl border border-[#D4D6CD] p-3.5 text-left text-xs space-y-2">
-                  <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2 leading-relaxed">
-                    {payment?.simulation_notice ||
-                      'THANH TOÁN GIẢ LẬP — Chỉ dùng cho kiểm thử và trình diễn. Không phải mã chuyển khoản ngân hàng thật.'}
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-court-muted">Chế độ cổng:</span>
-                    <span className="font-mono font-bold text-charcoal">
-                      {payment?.payment_mode || 'MOCK_DEMO'} ({payment?.provider || 'SIMULATED_GATEWAY'})
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center gap-2 pt-1 border-t border-[#ECEBE2]">
-                    <span className="text-court-muted">Mã tham chiếu:</span>
-                    <button
-                      type="button"
-                      onClick={handleCopyTransfer}
-                      className="inline-flex items-center gap-1.5 font-mono font-bold text-court bg-[#E9EFEA] hover:bg-[#DCE7DF] px-2.5 py-1 rounded-md transition-colors"
-                    >
-                      <span>{payment?.transfer_content || `PKB ${booking.booking_code}`}</span>
-                      {copied ? (
-                        <Check className="w-3.5 h-3.5 text-[#14532D]" aria-hidden="true" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
+              </SimulatedPaymentQRCard>
             </div>
           </div>
 

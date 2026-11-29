@@ -42,8 +42,8 @@
 
 ### Bước 5: Tạo giữ chỗ 15 phút & Thanh toán Mô phỏng
 - **Route:** `http://localhost:8080/book` -> `/checkout/{bookingCode}`
-- **Thao tác:** Nhập tên/SĐT/email (vd `demo@test.vn`), bấm `Giữ chỗ 15 phút & Thanh toán`. Tại trang Checkout, chỉ rõ nhãn **`THANH TOÁN GIẢ LẬP • KHÔNG PHẢI TIỀN THẬT`**, bấm `Mô phỏng Thành công` (hoặc test `Thất bại` -> `Thử lại`).
-- **Kết quả:** Đơn chuyển `PAID`, tiến trình nhảy sang `Vé QR sẵn sàng`.
+- **Thao tác:** Nhập tên/SĐT/email (vd `demo@test.vn`), bấm `Giữ chỗ 15 phút & Thanh toán`. Tại trang Checkout, chỉ rõ 4 bước tiến trình (`01 Giữ chỗ` đang active), thẻ QR thanh toán mô phỏng (VietQR `compact2` minh họa hoặc QR cục bộ, kèm cảnh báo **`Không phát sinh giao dịch tiền thật`**), và bấm **`Giả lập đã thanh toán`** (`POST /api/payments/demo-checkout/{bookingCode}`).
+- **Kết quả:** Đơn chuyển `PAID`, 4 bước tiến trình lần lượt hoàn tất kèm dấu tích xanh, tiến trình nhảy sang `Vé QR sẵn sàng`.
 - **Khái niệm SOA:** Choreography Saga (`payment.succeeded` -> `booking.confirmed` -> `ticket.issued`).
 
 ### Bước 6: Phát hành Vé QR Ký số

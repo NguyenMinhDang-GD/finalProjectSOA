@@ -64,3 +64,9 @@ This changelog tracks structural, behavioral, and contract changes across phases
 - **Changed API Contracts:** ...
 - **Changed Event Contracts:** ...
 ```
+
+## Release v1.1 Reconciliation (`soa-final-academic-v1.1`)
+- `UC_BY_ACTOR.puml` (`UC_GUEST_AND_CUSTOMER`): Added `POST /api/payments/demo-checkout/{code}` to `UC5`.
+- `SEQ_BOOKING_PAYMENT_QR.puml` (`SEQ_PAYMENT_AND_TICKET`): Added optional `ENABLE_VIETQR_DEMO_IMAGE=true` (`img.vietqr.io compact2.png` display-only) note and Customer/Guest `POST /api/payments/demo-checkout/{code}` (`require_owner=true`, `MOCK_DEMO` non-prod) branch alongside signed webhook.
+- `ARCH_SYSTEM_COMPONENT_DEPLOY.puml` (`ARCH_SYSTEM_CONTEXT`, `ARCH_COMPONENT`): Added optional `VietQR Quick Link (img.vietqr.io, Optional Display-Only)` external dependency with offline fallback.
+- All other 13 `.puml` files (ERD, `UC_OVERALL`, `ACT_*`, `SEQ_OPERATIONS_B03`, `SEQ_SAGA_AND_COMPENSATION`, `SEQ_WEATHER_OPEN_METEO`, `ARCH_STATE_MACHINES`, `ARCH_DEPLOYMENT`) remain semantically accurate with no structural changes required.

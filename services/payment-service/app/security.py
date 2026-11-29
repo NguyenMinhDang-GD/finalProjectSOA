@@ -89,13 +89,14 @@ async def authorize_booking_access(
     booking_code: str,
     claims: dict[str, Any] | None,
     guest_token: str | None,
+    require_owner: bool = False,
 ) -> dict[str, Any]:
     url = f"{settings.booking_service_url}/api/bookings/internal/{booking_code.strip()}/authorize"
     payload = {
         "user_id": claims.get("sub") if claims else None,
         "role": claims.get("role") if claims else None,
         "guest_token": guest_token,
-        "require_owner": False,
+        "require_owner": require_owner,
     }
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:

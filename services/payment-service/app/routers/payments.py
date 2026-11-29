@@ -44,6 +44,7 @@ from app.services.payment_service import (
     confirm_payment_idempotent,
     create_or_get_payment,
     create_refund_request,
+    execute_customer_demo_checkout,
     execute_refund,
     process_refund_callback,
     reject_refund,
@@ -224,6 +225,23 @@ async def simulate_payment_scenario(
         failure_reason=payload.failure_reason,
         actor=actor,
     )
+
+
+@router.post("/demo-checkout/{booking_code}", response_model=PaymentResponse)
+async def customer_demo_checkout(
+    booking_code: str,
+    claims: dict | None = Depends(get_optional_claims),
+    x_guest_token: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+):
+    if not settings.is_customer_demo_checkout_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Chế độ thanh toán mô phỏng cho khách hàng đang tắt",
+        )
+    await authorize_booking_access(booking_code, claims, x_guest_token, require_owner=True)
+    actor = str((claims or {}).get("email") or "guest")
+    return await execute_customer_demo_checkout(db, booking_code=booking_code, actor=actor)
 
 
 @router.post("/internal/refunds", response_model=RefundResponse, status_code=status.HTTP_201_CREATED)

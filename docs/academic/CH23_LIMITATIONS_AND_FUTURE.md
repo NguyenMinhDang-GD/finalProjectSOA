@@ -4,7 +4,7 @@
 - Trình bày trung thực 10 giới hạn của hệ thống hiện tại để ghi điểm tính trung thực khoa học trước hội đồng bảo vệ.
 
 ## 10 Giới hạn đã được kiểm chứng và công bố rõ
-1. **Thanh toán, thu tiền mặt & hoàn tiền mô phỏng:** Chỉ dùng `SIMULATED_GATEWAY` (`MOCK_DEMO`) và `SIMULATED_COUNTER` (`SIMULATED_CASH`), không kết nối cổng thanh toán thật.
+1. **Thanh toán, thu tiền mặt & hoàn tiền mô phỏng:** Chỉ dùng `SIMULATED_GATEWAY` (`MOCK_DEMO`) và `SIMULATED_COUNTER` (`SIMULATED_CASH`), không kết nối cổng thanh toán thật. Ảnh VietQR Quick Link (`ENABLE_VIETQR_DEMO_IMAGE=true`) chỉ phục vụ hiển thị minh họa và không tự động xác nhận giao dịch ngân hàng.
 2. **Email chỉ gửi tới Mailpit cục bộ:** Không gửi tới Gmail/inbox khách hàng thật (Brevo & Gmail SMTP đã hủy).
 3. **Cửa sổ crash SMTP/DB:** Không đảm bảo *exactly-once SMTP*; crash giữa lúc gửi SMTP và `commit()` `NotificationLog` có thể gây gửi trùng 1 email cục bộ khi redelivery.
 4. **Tọa độ thời tiết minh họa:** Tọa độ 3 cơ sở TP.HCM trong `_LOCATION_COORDS` là tọa độ đại diện học thuật, chưa phải tọa độ GPS đo thực địa; Open-Meteo miễn phí chỉ dùng cho mục đích phi thương mại/học thuật.

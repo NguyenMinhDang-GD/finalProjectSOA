@@ -6,6 +6,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
+from urllib.parse import quote
 
 import aio_pika
 import httpx
@@ -159,6 +160,16 @@ async def create_or_get_payment(db: AsyncSession, booking_code: str) -> PaymentR
         amount_vnd=expected_vnd,
         payment_mode=settings.normalized_payment_mode,
     )
+    display_qr_url = session.qr_image_url
+    if settings.is_vietqr_demo_image_enabled:
+        bank_bin = quote(settings.vietqr_bank_bin.strip(), safe="")
+        account_no = quote(settings.vietqr_account_no.strip(), safe="")
+        add_info = quote(transfer_content.strip())
+        account_name = quote(settings.vietqr_account_name.strip())
+        display_qr_url = (
+            f"https://img.vietqr.io/image/{bank_bin}-{account_no}-compact2.png"
+            f"?amount={expected_vnd}&addInfo={add_info}&accountName={account_name}"
+        )
 
     tx = PaymentTransaction(
         booking_id=uuid.UUID(booking["id"]),
@@ -171,7 +182,7 @@ async def create_or_get_payment(db: AsyncSession, booking_code: str) -> PaymentR
         payment_mode=session.payment_mode,
         simulation_notice=session.simulation_notice,
         transfer_content=transfer_content,
-        qr_image_url=session.qr_image_url,
+        qr_image_url=display_qr_url,
         bank_bin=session.bank_bin,
         bank_account_no=session.bank_account_no,
         bank_account_name=session.bank_account_name,
@@ -1054,6 +1065,68 @@ async def simulate_payment_outcome(
         outcome=mapped_outcome,
         failure_reason=failure_reason,
         initiated_by=actor,
+    )
+
+
+async def execute_customer_demo_checkout(
+    db: AsyncSession,
+    *,
+    booking_code: str,
+    actor: str = "customer-demo",
+) -> PaymentResponse:
+    """Execute an authorized customer/guest simulated checkout using authoritative server data."""
+    _require_provider()
+    code = booking_code.strip()
+    booking = await fetch_booking_from_service(code)
+    booking_status = str(booking.get("status") or "").upper()
+
+    if booking_status in ("EXPIRED", "CANCELLED"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Đơn đặt sân đã hết hạn hoặc đã bị hủy, không thể thanh toán",
+        )
+
+    if booking_status == "PAID":
+        existing_tx = await db.scalar(
+            select(PaymentTransaction).where(PaymentTransaction.booking_code == code)
+        )
+        if existing_tx and existing_tx.status == "SUCCEEDED":
+            return PaymentResponse.model_validate(existing_tx)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Đơn đặt sân đã được thanh toán",
+        )
+
+    if booking_status != "PENDING_PAYMENT":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Đơn đặt sân đang ở trạng thái {booking_status}, không thể thanh toán",
+        )
+
+    expires_raw = booking.get("expires_at")
+    if expires_raw:
+        expires_dt = datetime.fromisoformat(str(expires_raw).replace("Z", "+00:00"))
+        if expires_dt.tzinfo is None:
+            expires_dt = expires_dt.replace(tzinfo=timezone.utc)
+        if expires_dt <= datetime.now(timezone.utc):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Đơn đặt sân đã quá hạn giữ chỗ, không thể thanh toán",
+            )
+
+    expected_vnd = int(round(float(booking["total_amount"])))
+    booking_revision = int(booking.get("booking_revision") or booking.get("revision") or 1)
+
+    return await confirm_payment_idempotent(
+        db=db,
+        booking_code=code,
+        provider_tx_id=f"DEMO-{uuid.uuid4().hex[:10].upper()}",
+        provider="SIMULATED_GATEWAY",
+        amount_paid=expected_vnd,
+        outcome="SUCCEEDED",
+        initiated_by=actor,
+        payment_method="SIMULATED_ONLINE",
+        expected_revision=booking_revision,
     )
 
 

@@ -19,7 +19,7 @@ Mọi request từ client đi qua Nginx cổng `8080` (Dev) hoặc `18081` (Prod
   - Guest/Owner: `POST /api/bookings`, `GET /api/bookings/lookup/{code}`, `POST /api/bookings/{code}/reschedule-quote`, `POST /api/bookings/{code}/reschedule`, `GET /api/bookings/{code}/cancellation-quote`, `POST /api/bookings/{code}/cancel`.
   - Staff/Admin: `POST /api/bookings/staff/walk-in`, `POST /api/bookings/staff/{code}/no-show`, `POST /api/bookings/staff/{code}/complete`, `POST /api/bookings/admin/maintenance`, `POST /api/bookings/admin/maintenance/{id}/cancel`.
   - Internal: `POST /api/bookings/internal/{code}/authorize`, `POST /api/bookings/internal/{code}/claim-checkin`.
-- **Payment (`payment-service`):** `POST /api/payments/create`, `POST /api/payments/webhook` (HMAC), `POST /api/payments/staff/cash-collect`, `POST /api/payments/admin/refunds/{id}/approve|reject|execute`, `POST /api/payments/admin/reconciliation/{id}`, `POST /api/payments/internal/{code}/sync-revision`.
+- **Payment (`payment-service`):** `POST /api/payments/create`, `POST /api/payments/demo-checkout/{code}` (Customer owner / Guest token hợp lệ, chỉ `MOCK_DEMO` non-prod), `POST /api/payments/simulate/{code}` & `POST /api/payments/simulate-webhook/{code}` (STAFF/ADMIN), `POST /api/payments/webhook` (HMAC), `POST /api/payments/staff/cash-collect`, `POST /api/payments/admin/refunds/{id}/approve|reject|execute`, `POST /api/payments/admin/reconciliation/{id}`, `POST /api/payments/internal/{code}/sync-revision`.
 - **Check-in (`checkin-qr-service`):** `GET /api/checkin/ticket/{code}`, `POST /api/checkin/scan` (STAFF/ADMIN).
 - **Notification (`notification-service`):** `GET /api/notifications/logs` (ADMIN).
 

@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     vietqr_account_name: str = "THANH TOAN GIA LAP"
     payment_mode: str = "MOCK_DEMO"  # MOCK_DEMO | MOCK_TEST | DISABLED
     enable_demo_webhook: bool = True
+    enable_vietqr_demo_image: bool = False
     cors_origins: str = "http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://127.0.0.1:5173"
 
     @property
@@ -45,6 +46,25 @@ class Settings(BaseSettings):
             self.enable_demo_webhook
             and self.app_env.lower() != "production"
             and self.normalized_payment_mode in ("MOCK_DEMO", "MOCK_TEST")
+        )
+
+    @property
+    def is_customer_demo_checkout_enabled(self) -> bool:
+        return (
+            self.enable_demo_webhook
+            and self.app_env.lower() != "production"
+            and self.normalized_payment_mode == "MOCK_DEMO"
+        )
+
+    @property
+    def is_vietqr_demo_image_enabled(self) -> bool:
+        return (
+            self.enable_vietqr_demo_image
+            and self.app_env.lower() != "production"
+            and self.normalized_payment_mode == "MOCK_DEMO"
+            and bool(self.vietqr_bank_bin and self.vietqr_bank_bin.strip().upper() not in ("", "SIMULATED", "DISABLED"))
+            and bool(self.vietqr_account_no and self.vietqr_account_no.strip().upper() not in ("", "DEMO-ONLY", "DISABLED"))
+            and bool(self.vietqr_account_name and self.vietqr_account_name.strip())
         )
 
     @property
