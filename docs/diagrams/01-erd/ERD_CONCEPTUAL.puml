@@ -1,11 +1,13 @@
-' Source of Truth: P05 v1.2 (baseline 76c1b9b980d2c6cbacd6a7e06bd2312b8741eaea)
+' Source of Truth: P06 v1.2 (frozen technical baseline 76c1b9b980d2c6cbacd6a7e06bd2312b8741eaea)
 ' Official Report Distributed ERD (single ERD figure for Chapter 3)
 ' Sources: infra/postgres/init-multi-db.sql, services/*/app/models.py
 @startuml ERD_CONCEPTUAL
+left to right direction
 hide circle
 skinparam backgroundColor #FFFFFF
 skinparam linetype ortho
 skinparam shadowing false
+skinparam roundcorner 6
 
 package "auth_db (auth-service)" {
   entity "users" as users {
@@ -29,35 +31,99 @@ package "auth_db (auth-service)" {
 }
 
 package "booking_db (court-booking-service)" {
-  entity "branches" as branches
-  entity "locations" as locations
-  entity "courts" as courts
-  entity "pricing_rules" as pricing_rules
+  entity "branches" as branches {
+    * id : UUID <<PK>>
+    --
+    * branch_number : INTEGER <<UQ>>
+    * title_note : VARCHAR(150)
+    * is_deleted : BOOLEAN
+  }
+  entity "locations" as locations {
+    * id : UUID <<PK>>
+    --
+    * branch_id : UUID <<FK>>
+    * name : VARCHAR(150)
+    * is_deleted : BOOLEAN
+  }
+  entity "courts" as courts {
+    * id : UUID <<PK>>
+    --
+    location_id : UUID <<FK, NULL>>
+    * name : VARCHAR(120)
+    * court_type : VARCHAR(20)
+    * status : VARCHAR(20)
+    * is_deleted : BOOLEAN
+  }
+  entity "pricing_rules" as pricing_rules {
+    * id : UUID <<PK>>
+    --
+    * court_type : VARCHAR(20)
+    * start_hour : INTEGER
+    * end_hour : INTEGER
+    * is_weekend : BOOLEAN
+    * is_peak_hour : BOOLEAN
+    * price_per_hour : NUMERIC(12,2)
+  }
   entity "booking_orders" as booking_orders {
     * id : UUID <<PK>>
     --
     * booking_code : VARCHAR(40) <<UQ>>
     user_id : UUID <<NULL, logical -> auth_db.users.id>>
     * court_id : UUID <<FK>>
+    * play_date : DATE
+    * start_hour : INTEGER
+    * end_hour : INTEGER
+    * total_amount : NUMERIC(12,2)
     * booking_revision : INTEGER
     * status : VARCHAR(30)
     * admission_status : VARCHAR(20)
+    * expires_at : TIMESTAMPTZ
   }
-  entity "booking_slots" as booking_slots
-  entity "booking_reschedule_history" as booking_reschedule_history
-  entity "maintenance_blocks" as maintenance_blocks
-  entity "operational_audit_logs" as operational_audit_logs
-  entity "booking_compensations" as booking_compensations
-  entity "outbox_events" as booking_outbox
-  entity "inbox_events" as booking_inbox
+  entity "booking_slots" as booking_slots {
+    * id : UUID <<PK>>
+    --
+    * booking_id : UUID <<FK CASCADE>>
+    * court_id : UUID <<FK>>
+    * play_date : DATE
+    * start_hour : INTEGER
+    * slot_price : NUMERIC(12,2)
+    * is_peak_hour : BOOLEAN
+    * slot_status : VARCHAR(20)
+  }
+  entity "booking_reschedule_history" as booking_reschedule_history {
+    * id : UUID <<PK>>
+    --
+    * booking_id : UUID <<logical>>
+    * booking_code : VARCHAR(40)
+    idempotency_key : VARCHAR(80) <<NULL>>
+    * previous_revision : INTEGER
+    * new_revision : INTEGER
+    * previous_amount : NUMERIC(12,2)
+    * new_amount : NUMERIC(12,2)
+  }
+  entity "maintenance_blocks" as maintenance_blocks {
+    * id : UUID <<PK>>
+    --
+    * court_id : UUID <<FK>>
+    * play_date : DATE
+    * start_hour : INTEGER
+    * end_hour : INTEGER
+    * status : VARCHAR(20)
+    idempotency_key : VARCHAR(80) <<UQ, NULL>>
+  }
+  entity "outbox_events / inbox_events\nbooking_compensations / operational_audit_logs" as booking_rel {
+    * id : UUID <<PK>>
+    --
+    Reliability & audit tables
+  }
 }
 
 package "payment_db (payment-service)" {
   entity "payment_transactions" as payment_transactions {
     * id : UUID <<PK>>
     --
-    * booking_id : UUID <<UQ, logical -> booking_db.booking_orders.id>>
-    * booking_code : VARCHAR(40) <<UQ, logical -> booking_db.booking_orders.booking_code>>
+    * booking_id : UUID <<UQ, logical>>
+    * booking_code : VARCHAR(40) <<UQ, logical>>
     * booking_revision : INTEGER
     * expected_amount : INTEGER
     * received_amount : INTEGER
@@ -68,69 +134,103 @@ package "payment_db (payment-service)" {
   entity "payment_attempts" as payment_attempts {
     * id : UUID <<PK>>
     --
-    * payment_id : UUID <<logical -> payment_transactions.id>>
+    * payment_id : UUID <<logical>>
     * booking_code : VARCHAR(40)
+    * attempt_number : INTEGER
+    provider_tx_id : VARCHAR(80) <<NULL>>
     * outcome : VARCHAR(30)
     * received_amount : INTEGER
     * created_at : TIMESTAMPTZ
   }
-  entity "reconciliation_cases" as reconciliation_cases
-  entity "refund_transactions" as refund_transactions
-  entity "financial_audit_logs" as financial_audit_logs
-  entity "payment_compensations" as payment_compensations
-  entity "outbox_events" as payment_outbox
-  entity "inbox_events" as payment_inbox
+  entity "refund_transactions" as refund_transactions {
+    * id : UUID <<PK>>
+    --
+    * payment_id : UUID <<logical>>
+    * booking_id : UUID <<logical>>
+    * refund_code : VARCHAR(40) <<UQ>>
+    * requested_amount : INTEGER
+    * refunded_amount : INTEGER
+    * policy_tier : VARCHAR(40)
+    * status : VARCHAR(20)
+    completed_at : TIMESTAMPTZ <<NULL>>
+  }
+  entity "reconciliation_cases" as reconciliation_cases {
+    * id : UUID <<PK>>
+    --
+    payment_id : UUID <<NULL, logical>>
+    * booking_code : VARCHAR(40)
+    * case_type : VARCHAR(40)
+    * status : VARCHAR(20)
+    * expected_amount : INTEGER
+    * received_amount : INTEGER
+    * discrepancy_amount : INTEGER
+  }
+  entity "outbox_events / inbox_events\npayment_compensations / financial_audit_logs" as payment_rel {
+    * id : UUID <<PK>>
+    --
+    Reliability & audit tables
+  }
 }
 
 package "checkin_db (checkin-qr-service)" {
   entity "checkin_tickets" as checkin_tickets {
     * id : UUID <<PK>>
     --
-    * booking_id : UUID <<UQ, logical -> booking_db.booking_orders.id>>
-    * booking_code : VARCHAR(40) <<UQ, logical -> booking_db.booking_orders.booking_code>>
+    * booking_id : UUID <<UQ, logical>>
+    * booking_code : VARCHAR(40) <<UQ, logical>>
     * booking_revision : INTEGER
+    * qr_signature : VARCHAR(64) <<UQ>>
     * status : VARCHAR(20)
+    checked_in_at : TIMESTAMPTZ <<NULL>>
   }
-  entity "cancelled_bookings" as cancelled_bookings
-  entity "outbox_events" as checkin_outbox
-  entity "inbox_events" as checkin_inbox
+  entity "cancelled_bookings\noutbox_events / inbox_events" as checkin_rel {
+    * id / booking_code <<PK>>
+    --
+    Cancellation barrier & reliability
+  }
 }
 
 package "notification_db (notification-service)" {
   entity "notification_logs" as notification_logs {
     * id : UUID <<PK>>
     --
-    * booking_code : VARCHAR(40) <<logical -> booking_db.booking_orders.booking_code>>
+    * booking_code : VARCHAR(40) <<logical>>
+    * recipient_email : VARCHAR(255)
+    * channel : VARCHAR(20)
     * status : VARCHAR(20)
+    * retry_count : INTEGER
+    sent_at : TIMESTAMPTZ <<NULL>>
   }
-  entity "inbox_events" as notification_inbox
+  entity "inbox_events" as notification_inbox {
+    * event_id : VARCHAR(100) <<PK>>
+  }
 }
 
-' Physical FKs within booking_db
+' Physical FKs (only inside booking_db)
 branches ||--o{ locations : "FK branch_id"
-locations ||--o{ courts : "FK location_id"
+locations |o--o{ courts : "FK location_id (NULL)"
 courts ||--o{ booking_orders : "FK court_id"
 courts ||--o{ booking_slots : "FK court_id"
 courts ||--o{ maintenance_blocks : "FK court_id"
 booking_orders ||--|{ booking_slots : "FK booking_id (CASCADE)"
 
-' Logical relationships within booking_db (no DB FK)
-booking_orders ..o{ booking_reschedule_history : "logical booking_id"
-booking_orders ..o{ booking_compensations : "logical booking_code"
-booking_orders ..o{ operational_audit_logs : "logical entity_id"
+' Logical relationships within booking_db & payment_db (no DB FK)
+pricing_rules ..o{ courts : "<<logical>> court_type"
+booking_orders ||..o{ booking_reschedule_history : "<<logical>> booking_id"
+payment_transactions ||..o{ payment_attempts : "<<logical>> payment_id"
+payment_transactions ||..o{ refund_transactions : "<<logical>> payment_id"
+payment_transactions |o..o{ reconciliation_cases : "<<logical>> payment_id"
 
-' Logical relationships within payment_db (no DB FK)
-payment_transactions ..o{ payment_attempts : "logical payment_id"
-payment_transactions ..o{ reconciliation_cases : "logical payment_id"
-payment_transactions ..o{ refund_transactions : "logical payment_id"
-payment_transactions ..o{ payment_compensations : "logical payment_id"
-payment_transactions ..o{ financial_audit_logs : "logical booking_code"
-
-' Cross-service logical references (dashed, no cross-DB FK)
-users |o..o{ booking_orders : "<<logical>> user_id (optional for Guest)"
+' Cross-service logical references (no cross-DB FK)
+users |o..o{ booking_orders : "<<logical>> user_id (optional Guest)"
 booking_orders ||..o| payment_transactions : "<<logical>> booking_id / booking_code"
 booking_orders ||..o| checkin_tickets : "<<logical>> booking_id / booking_code"
-booking_orders ||..o| cancelled_bookings : "<<logical>> booking_code"
 booking_orders ||..o{ notification_logs : "<<logical>> booking_code"
+
+legend right
+  Solid line: Physical PostgreSQL FK (inside booking_db only)
+  Dashed line: Logical reference (intra-DB or cross-service; no DB FK)
+  auth_db: google_auth_nonces has no FK to users
+endlegend
 
 @enduml

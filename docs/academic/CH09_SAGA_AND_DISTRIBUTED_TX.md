@@ -15,7 +15,7 @@ Mỗi microservice sở hữu một database riêng (`auth_db`, `booking_db`, `p
    - Nếu hợp lệ: cập nhật `PAID`, `BookingSlot=BOOKED`, phát `booking.confirmed`.
    - **B05-02 (Stale/Missing Revision Guard):** Nếu `ev_rev < order.booking_revision` hoặc `ev_rev is None` trên đơn `v2+`, hoặc đơn đã `CANCELLED`/`EXPIRED`, hoặc xung đột slot: **không** xác nhận `PAID`, mà gọi `_record_confirmation_failure` -> ghi `BookingCompensation` + phát `booking.confirmation_failed`.
 4. `checkin-qr-service`: Nhận `booking.confirmed` -> kiểm tra `CancelledBooking` -> phát hành `CheckinTicket` + phát `ticket.issued`.
-5. `notification-service`: Nhận `ticket.issued` -> gửi email HTML + QR qua Mailpit.
+5. `notification-service`: Nhận `ticket.issued` -> gửi email HTML + QR qua Mailpit (mặc định) hoặc Gmail SMTP tùy chọn.
 
 ### 2. Luồng Bù trừ (Compensation) & Hủy hoàn tiền
 - **Thanh toán trễ / lệch phiên bản (`booking.confirmation_failed`):** `payment-service` tiêu thụ sự kiện, tạo `PaymentCompensation(COMPENSATION_REQUIRED)` và `ReconciliationCase(CONFIRMATION_FAILED)` để Admin đối soát hoàn tiền mô phỏng.

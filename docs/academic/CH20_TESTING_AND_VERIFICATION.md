@@ -12,7 +12,10 @@ Chạy cô lập trên `pkb-test` (`docker-compose.test.yml`, không chạm dữ
 5. `tests/test_b03_business_operations.py` (**46/46**) & `test_b03_v_acceptance.py`: Đổi lịch, walk-in, bảo trì, no-show, complete, `claim-checkin`.
 6. `tests/test_b04_weather_integration.py` (**36/36**): Open-Meteo HTTPS live (`WT01`), off-by-one `B05-01` (`WT04`/`WT05`), Redis cache/outage, Mailpit (`NT01`–`NT08`).
 7. `tests/test_b05_verification.py` (**7/7**) & `tests/test_b05_v_acceptance.py` (`FV02`, `FV03`, `FV04`): Stale `v1` & legacy missing-revision guard, concurrent refund allocation `[200, 409]`, `checkin-qr-service` crash recovery, out-of-order events, 8-luồng weather concurrency.
-8. Playwright E2E (`verify_b04_ui.mjs`, `verify_b05_actors.mjs`): Desktop & Mobile `390x844` với Guest, Staff, Admin.
+8. `tests/test_p01_google_auth.py` (**Migration + `G01–G20`**): Google OIDC `CUSTOMER`-only, nonce replay, email collision, RBAC.
+9. `tests/test_p02_gmail_notifications.py` (**`N01–N18`**): Mailpit mặc định, cấu hình Gmail SMTP STARTTLS + allowlist, retry & trạng thái `SENT`/`FAILED`.
+10. `tests/test_p03_analytics_recommendations.py` (**`U01–U14`, `R01–R12`, `F01–F10`**): Công suất sử dụng sân (`05:00–22:00`), gợi ý thay thế tất định, tổng hợp tài chính mức `PaymentAttempt`.
+11. Playwright E2E (`verify_b04_ui.mjs`, `verify_b05_actors.mjs`, `verify_p03_ui.mjs`): Desktop & Mobile `390x844` với Guest, Staff, Admin.
 
 ## 3 Lỗi HIGH phát hiện & sửa trong B05
 1. **`B05-DEF-01`:** `precipitation_probability` lấy sai `hr:00` thay vì `(hr+1):00` và fallback sai khi thiếu mẫu cuối -> đã sửa và thêm unit test chặn off-by-one.

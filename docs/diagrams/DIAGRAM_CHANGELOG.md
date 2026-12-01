@@ -24,3 +24,12 @@
 5. **Architecture Diagrams (`ARCH_SYSTEM_COMPONENT_DEPLOY.puml`)**:
    - Updated `ARCH_SYSTEM_CONTEXT`, `ARCH_COMPONENT`, and `ARCH_DEPLOYMENT` with Google Identity (OIDC), Gmail SMTP (`STARTTLS :587`, optional allowlisted), Mailpit (default `:1025`), and P03 analytics/recommendation responsibilities inside `court-booking-service` and `payment-service`.
    - **Action**: Replace v1.1 System Context, Component, and Deployment figures.
+
+## 2026-12-01 — P06 Final Quality Gate
+1. **Use Cases (`UC_OVERALL`, `UC_GUEST_AND_CUSTOMER`)**:
+   - Separated `Register Account (Local, CUSTOMER only)` from `Login (Local Password)`.
+   - Introduced abstract `Booking User (Player)` generalization (`Player <|-- Guest`, `Player <|-- Customer`) so an unauthenticated `Guest` is never the parent of an authenticated `Customer`.
+   - Re-verified `48/48` PlantUML blocks rendered (`EXIT_CODE=0`).
+2. **Official Distributed ERD (`ERD_CONCEPTUAL`)**:
+   - Upgraded to landscape layout with key attributes, PKs, FKs, UQs, nullable columns, and cardinalities across all 16 core entities + reliability tables + legend.
+   - Clarified `pricing_rules` matches `courts` logically by `court_type` (no physical FK) and `payment_db` intra-DB links are logical (no DB FK).

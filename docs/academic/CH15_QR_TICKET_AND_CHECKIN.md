@@ -12,7 +12,7 @@
 1. Khi Staff quét QR (`POST /api/checkin/scan`), `checkin-qr-service` gọi đồng bộ sang `court-booking-service`: `POST /api/bookings/internal/{booking_code}/claim-checkin` kèm `ticket_id`, `staff_email`, `expected_revision`.
 2. `court-booking-service` khóa `BookingOrder FOR UPDATE`:
    - Nếu đơn đã `CANCELLED`/`EXPIRED`, sai `booking_revision`, hoặc đã `ADMITTED` bởi `ticket_id` **khác** -> trả `409 Conflict`.
-   - Nếu `admission_status == 'NONE'` -> cập nhật `ADMITTED`, lưu `admission_ticket_id = ticket_id`, `admitted_at`, `admitted_by`.
+   - Nếu `admission_status == 'NONE'` -> cập nhật `ADMITTED`, lưu `admission_ticket_id = ticket_id`, `checked_in_at`, `checked_in_by`.
    - **Khôi phục sau crash (`already_admitted_same_ticket`):** Nếu `admission_status == 'ADMITTED'` và `admission_ticket_id == payload.ticket_id` (tức `checkin-qr-service` đã crash sau khi `claim-checkin` thành công nhưng trước khi cập nhật `checkin_tickets.status='CHECKED_IN'`), `court-booking-service` trả `200 OK` (`already_admitted_same_ticket=True`) để lần quét lại hoàn tất sạch sẽ!
 3. Cuối cùng `checkin-qr-service` chạy câu lệnh nguyên tử `UPDATE checkin_tickets SET status='CHECKED_IN' WHERE id=:id AND status='VALID'` — chặn quét trùng từ 2 thiết bị đồng thời (`409`).
 

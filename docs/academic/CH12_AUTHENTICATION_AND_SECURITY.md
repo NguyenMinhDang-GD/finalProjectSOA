@@ -5,8 +5,9 @@
 
 ## Các lớp bảo mật thực tế trong mã nguồn
 
-1. **Mật khẩu & JWT (`auth-service`):**
-   - Mật khẩu băm bằng `bcrypt` (có salt).
+1. **Mật khẩu, Google OIDC & JWT (`auth-service`):**
+   - Tài khoản cục bộ (`auth_provider='LOCAL'`): mật khẩu băm bằng `bcrypt` (có salt).
+   - Đăng nhập Google OIDC (`ENABLE_GOOGLE_AUTH=true`, `auth_provider='GOOGLE'`, `password_hash=NULL`): xác thực Google ID token phía server, thử thách nonce dùng 1 lần gắn trình duyệt (`google_auth_nonces` + cookie `HttpOnly` `pkb_g_challenge`), chỉ cấp quyền `CUSTOMER`, không tự động liên kết email với tài khoản `LOCAL` (`409`).
    - Đăng nhập cấp JWT (`HS256`, có `sub`, `email`, `role`, `exp`).
    - User bị vô hiệu hóa (`is_active=false`) bị chặn đăng nhập (`403`) và bị `court-booking-service` kiểm tra qua `/api/auth/internal/users/{id}/status` khi tạo/sửa đơn.
 2. **RBAC (`require_roles(...)`):**

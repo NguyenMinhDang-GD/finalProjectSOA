@@ -5,8 +5,8 @@
 
 ## 10 Giới hạn đã được kiểm chứng và công bố rõ
 1. **Thanh toán, thu tiền mặt & hoàn tiền mô phỏng:** Chỉ dùng `SIMULATED_GATEWAY` (`MOCK_DEMO`) và `SIMULATED_COUNTER` (`SIMULATED_CASH`), không kết nối cổng thanh toán thật. Ảnh VietQR Quick Link (`ENABLE_VIETQR_DEMO_IMAGE=true`) chỉ phục vụ hiển thị minh họa và không tự động xác nhận giao dịch ngân hàng.
-2. **Email chỉ gửi tới Mailpit cục bộ:** Không gửi tới Gmail/inbox khách hàng thật (Brevo & Gmail SMTP đã hủy).
-3. **Cửa sổ crash SMTP/DB:** Không đảm bảo *exactly-once SMTP*; crash giữa lúc gửi SMTP và `commit()` `NotificationLog` có thể gây gửi trùng 1 email cục bộ khi redelivery.
+2. **Email mặc định gửi tới Mailpit cục bộ (Gmail SMTP tùy chọn có allowlist):** Mặc định `NOTIFICATION_MODE=MAILPIT` chỉ gửi tới Mailpit; khi bật `GMAIL_SMTP`, hệ thống chỉ cho phép gửi tới các địa chỉ trong `ALLOWED_EXTERNAL_RECIPIENTS` (và chưa kết nối nhà cung cấp email thương mại quy mô lớn).
+3. **Cửa sổ crash SMTP/DB & Giới hạn phân tích lịch sử:** Không đảm bảo *exactly-once SMTP*; crash giữa lúc gửi SMTP và `commit()` `NotificationLog` có thể gây gửi trùng 1 email khi redelivery. Ngoài ra, phân tích công suất lịch sử dùng cấu hình `Court.status` & `PricingRule` hiện hành, và `admitted_scheduled_hours` phản ánh giờ đặt chứ chưa đo thời gian chơi thực tế.
 4. **Tọa độ thời tiết minh họa:** Tọa độ 3 cơ sở TP.HCM trong `_LOCATION_COORDS` là tọa độ đại diện học thuật, chưa phải tọa độ GPS đo thực địa; Open-Meteo miễn phí chỉ dùng cho mục đích phi thương mại/học thuật.
 5. **Khóa cache thời tiết process-local (`asyncio.Lock`):** Đủ cho triển khai 1 replica hiện tại; nếu mở rộng nhiều replica `court-booking-service`, mỗi replica có thể gọi 1 lần khi cache lạnh.
 6. **Chưa có External TLS Termination:** `docker-compose.prod.yml` mở HTTP `:18081`; triển khai thương mại cần reverse proxy HTTPS/TLS phía trước.

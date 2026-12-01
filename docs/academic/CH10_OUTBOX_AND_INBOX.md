@@ -24,7 +24,7 @@ Nếu một service làm 2 việc tách biệt: (1) `COMMIT` vào PostgreSQL và
    - Crash **sau** `db.commit()` nhưng **trước** `message.ack()`: RabbitMQ redeliver -> `claim_inbox_event` trả về `False` -> bỏ qua an toàn, không lặp lại tác dụng nghiệp vụ!
 
 ## Giới hạn trung thực
-Cơ chế này đảm bảo **at-least-once delivery + idempotent database effects**. Riêng với `notification-service` (gửi SMTP ra Mailpit ngoài transaction PostgreSQL), nếu crash giữa lúc gửi SMTP thành công và lúc `commit()` `NotificationLog`, redelivery có thể gửi trùng 1 email cục bộ.
+Cơ chế này đảm bảo **at-least-once delivery + idempotent database effects**. Riêng với `notification-service` (gửi SMTP ra Mailpit hoặc Gmail SMTP ngoài transaction PostgreSQL), nếu crash giữa lúc gửi SMTP thành công và lúc `commit()` `NotificationLog`, redelivery có thể gửi trùng 1 email.
 
 ## Tóm tắt ôn tập
 Outbox chặn mất sự kiện; Inbox chặn xử lý trùng DB; cùng transaction DB là chìa khóa nguyên tử.

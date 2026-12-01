@@ -8,7 +8,7 @@
 2. **`BookingOrder.admission_status`:** `NONE` -> `ADMITTED` (được khóa nguyên tử bởi `/internal/{code}/claim-checkin`).
 
 ## Các nghiệp vụ cốt lõi
-- **Availability & Tính giá (`booking_service.py`):** Lọc giờ hoạt động (`05:00–23:00`), áp dụng `PricingRule` theo `court_id` + khung giờ thường/cao điểm + ngày thường/cuối tuần, gắn nhãn `MAINTENANCE` nếu trùng `MaintenanceBlock`.
+- **Availability & Tính giá (`booking_service.py`):** Lọc giờ hoạt động (`05:00–22:00`, 17 khung giờ/ngày), áp dụng `PricingRule` theo `court_type` (`INDOOR`/`OUTDOOR`) + khung giờ thường/cao điểm + ngày thường/cuối tuần, gắn nhãn `MAINTENANCE` nếu trùng `MaintenanceBlock`. Khi khung giờ không khả dụng, `GET /api/bookings/recommendations` cung cấp tối đa 5 gợi ý thay thế tất định (chỉ tham khảo, không giữ chỗ trước); `GET /api/bookings/admin/utilization` tổng hợp công suất khả dụng theo ngày/sân/địa điểm.
 - **Giữ chỗ & Hết hạn (`expire_due_bookings_batch`):** Tạo `BookingOrder(PENDING_PAYMENT, expires_at = now + 15p)` & `BookingSlot(LOCKED)`. Worker chạy định kỳ chuyển đơn quá hạn thành `EXPIRED`, `BookingSlot` thành `RELEASED`, giải phóng Redis lock, phát `booking.expired`.
 - **Đổi lịch (`operations_service.py` -> `reschedule_booking`):**
   - Chặn nếu đơn ở trạng thái kết thúc hoặc đã `ADMITTED` (`409`).
