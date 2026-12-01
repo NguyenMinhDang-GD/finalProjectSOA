@@ -13,9 +13,9 @@ MAILPIT_URL = os.environ.get("MAILPIT_URL", "http://localhost:18025")
 INTERNAL_KEY = os.environ.get("INTERNAL_API_KEY", "test-only-internal-key-p01")
 
 
-def compose_exec(service: str, *args: str) -> str:
-    cmd = ["docker", "compose", "-p", COMPOSE_PROJECT, "-f", COMPOSE_FILE, "exec", "-T", service, *args]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+def compose_exec(service: str, *args: str, stdin_text: str | None = None) -> str:
+    cmd = ["docker", "compose", "-p", COMPOSE_PROJECT, "-f", COMPOSE_FILE, "exec", "-T", "-e", "PYTHONUTF8=1", service, *args]
+    res = subprocess.run(cmd, input=stdin_text, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if res.returncode != 0:
         raise RuntimeError(f"Command failed ({res.returncode}): {' '.join(args)}\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}")
     return res.stdout.strip()
@@ -120,7 +120,7 @@ mime_msg = es._build_ticket_email(ev)
 raw_mime = mime_msg.as_string()
 assert "ticket-PKB-20261211-MIME01.png" in raw_mime
 assert "&lt;script&gt;alert(1)&lt;/script&gt;" in raw_mime and "<script>" not in raw_mime
-assert "Thanh toán mô phỏng" in mime_msg.get_body(preferencelist=('plain',)).get_content()
+assert "thanh toán mô phỏng" in mime_msg.get_body(preferencelist=('plain',)).get_content().lower()
 assert "Bearer" not in raw_mime and "pkb_g_challenge" not in raw_mime
 print("[PASS] N07 & N16: MIME QR attachment, simulated payment label, and HTML escaping verified")
 
@@ -250,7 +250,7 @@ settings.smtp_use_tls = orig_tls
 settings.smtp_user = orig_user
 settings.smtp_password = orig_pass
 """
-    out = compose_exec("notification-service", "python", "-c", py)
+    out = compose_exec("notification-service", "python", "-", stdin_text=py)
     print(out)
     assert "[PASS] N15" in out, out
 

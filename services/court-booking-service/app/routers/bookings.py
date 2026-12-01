@@ -18,12 +18,14 @@ from app.schemas import (
     AdminStatsResponse,
     BookingAuthorizeRequest,
     BookingAuthorizeResponse,
+    BookingRecommendationsResponse,
     BookingResponse,
     CancelBookingRequest,
     CancellationQuoteResponse,
     ClaimCheckinRequest,
     ClaimCheckinResponse,
     CompleteBookingRequest,
+    CourtUtilizationResponse,
     CreateBookingRequest,
     CreateMaintenanceRequest,
     MaintenanceBlockResponse,
@@ -646,13 +648,54 @@ async def get_court_weather(
     court_id: uuid.UUID,
     request: Request,
     play_date: date = Query(...),
-    start_hour: int = Query(..., ge=5, le=22),
-    end_hour: int = Query(..., ge=6, le=23),
+    start_hour: int = Query(..., ge=5, le=21),
+    end_hour: int = Query(..., ge=6, le=22),
     db: AsyncSession = Depends(get_db),
 ):
     return await get_court_weather_advisory(
         db,
         request.app.state.redis,
+        court_id=court_id,
+        play_date=play_date,
+        start_hour=start_hour,
+        end_hour=end_hour,
+    )
+
+
+@router.get("/admin/utilization", response_model=CourtUtilizationResponse)
+async def admin_court_utilization(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    branch_id: uuid.UUID | None = Query(default=None),
+    location_id: uuid.UUID | None = Query(default=None),
+    court_id: uuid.UUID | None = Query(default=None),
+    _: dict = Depends(require_roles("ADMIN")),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.analytics_service import get_court_utilization
+
+    return await get_court_utilization(
+        db,
+        start_date=start_date,
+        end_date=end_date,
+        branch_id=branch_id,
+        location_id=location_id,
+        court_id=court_id,
+    )
+
+
+@router.get("/recommendations", response_model=BookingRecommendationsResponse)
+async def booking_recommendations(
+    court_id: uuid.UUID = Query(...),
+    play_date: date = Query(...),
+    start_hour: int = Query(..., ge=5, le=21),
+    end_hour: int = Query(..., ge=6, le=22),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.analytics_service import get_booking_recommendations
+
+    return await get_booking_recommendations(
+        db,
         court_id=court_id,
         play_date=play_date,
         start_hour=start_hour,
