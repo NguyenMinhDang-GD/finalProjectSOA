@@ -11,12 +11,20 @@ import {
   MapPin,
   RefreshCw,
 } from 'lucide-react';
-import { apiRequest, formatDateVN, formatHourRange, formatVND, todayVN } from '../api/client';
+import {
+  apiRequest,
+  formatDateVN,
+  formatHourRange,
+  formatVND,
+  setGuestToken,
+  todayVN,
+} from '../api/client';
 import courtIndoorImg from '../assets/images/court-indoor.webp';
 import courtOutdoorImg from '../assets/images/court-outdoor.webp';
 import { Button } from '../components/ui/Button';
 import { AlertBanner, EmptyState, LoadingSkeleton } from '../components/ui/FeedbackStates';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { WeatherAdvisoryCard } from '../components/WeatherAdvisoryCard';
 import { useAuth } from '../context/AuthContext';
 import { AvailabilityResponse, BookingOrder, BranchItem, CourtAvailability } from '../types';
 
@@ -206,6 +214,9 @@ export const BookingPage: React.FC = () => {
           customer_email: customerEmail.trim(),
         }),
       });
+      if (order.guest_access_token) {
+        setGuestToken(order.booking_code, order.guest_access_token);
+      }
       navigate(`/checkout/${order.booking_code}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đặt sân thất bại');
@@ -671,6 +682,18 @@ export const BookingPage: React.FC = () => {
               <Info className="w-4 h-4 text-court shrink-0 mt-0.5" aria-hidden="true" />
               <span>Chọn 1 đến 6 khung giờ liên tiếp trên bảng lịch để giữ chỗ.</span>
             </div>
+          )}
+
+          {selectedCourt && selectedHours.length > 0 && (
+            <WeatherAdvisoryCard
+              courtId={selectedCourt.court.id}
+              playDate={playDate}
+              startHour={selectedHours[0]}
+              endHour={selectedHours[selectedHours.length - 1] + 1}
+              onSelectAlternativeCourt={(altCourtId) => {
+                setSelectedCourtId(altCourtId);
+              }}
+            />
           )}
 
           <form onSubmit={handleCreateBooking} className="space-y-3.5">

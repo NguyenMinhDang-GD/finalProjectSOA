@@ -8,3 +8,5 @@ asyncpg==0.30.0
 bcrypt==4.2.1
 PyJWT==2.10.1
 prometheus-client==0.21.1
+google-auth==2.38.0
+requests==2.32.3

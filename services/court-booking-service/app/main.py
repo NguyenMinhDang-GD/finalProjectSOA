@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from app.config import settings
 from app.database import AsyncSessionLocal, Base, engine
+from app.events.outbox import run_outbox_dispatcher
 from app.events.rabbitmq import rmq_client
 from app.metrics import metrics_router, prometheus_middleware
 from app.routers.bookings import router as bookings_router
@@ -20,6 +21,7 @@ from app.services.booking_service import (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings.validate_production_settings()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         if engine.dialect.name == "postgresql":
@@ -29,6 +31,20 @@ async def lifespan(app: FastAPI):
             await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS branch_name_snapshot VARCHAR(180) NOT NULL DEFAULT ''"))
             await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS location_name_snapshot VARCHAR(180) NOT NULL DEFAULT ''"))
             await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS location_address_snapshot VARCHAR(300) NOT NULL DEFAULT ''"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS guest_token_hash VARCHAR(64)"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS guest_token_expires_at TIMESTAMPTZ"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS guest_token_revoked_at TIMESTAMPTZ"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS lock_token VARCHAR(64)"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS booking_source VARCHAR(20) NOT NULL DEFAULT 'ONLINE'"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS booking_revision INTEGER NOT NULL DEFAULT 1"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS admission_status VARCHAR(20) NOT NULL DEFAULT 'NONE'"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS admission_ticket_id VARCHAR(64)"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS checked_in_by VARCHAR(150)"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS no_show_at TIMESTAMPTZ"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS no_show_by VARCHAR(150)"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ"))
+            await conn.execute(text("ALTER TABLE booking_orders ADD COLUMN IF NOT EXISTS completed_by VARCHAR(150)"))
         await conn.execute(
             text(
                 "CREATE UNIQUE INDEX IF NOT EXISTS uq_active_court_slot "
@@ -48,30 +64,33 @@ async def lifespan(app: FastAPI):
 
     stop_event = asyncio.Event()
     worker_task = asyncio.create_task(run_expiration_worker(redis_client, stop_event))
+    outbox_task = asyncio.create_task(run_outbox_dispatcher(stop_event))
 
     yield
 
     stop_event.set()
     await worker_task
+    await outbox_task
     await rmq_client.close()
     await redis_client.aclose()
     await engine.dispose()
 
 
+is_prod = settings.app_env.lower() == "production"
 app = FastAPI(
     title="Pickleball Court & Booking Service",
     version="1.1.0",
-    docs_url="/api/bookings/docs",
-    openapi_url="/api/bookings/openapi.json",
+    docs_url=None if is_prod else "/api/bookings/docs",
+    openapi_url=None if is_prod else "/api/bookings/openapi.json",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Guest-Token", "X-Request-Id"],
 )
 app.middleware("http")(prometheus_middleware)
 
