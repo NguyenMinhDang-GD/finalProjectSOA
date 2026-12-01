@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Building2,
@@ -16,6 +16,7 @@ import {
   formatDateVN,
   formatHourRange,
   formatVND,
+  getBookingRecommendations,
   setGuestToken,
   todayVN,
 } from '../api/client';
@@ -26,7 +27,14 @@ import { AlertBanner, EmptyState, LoadingSkeleton } from '../components/ui/Feedb
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { WeatherAdvisoryCard } from '../components/WeatherAdvisoryCard';
 import { useAuth } from '../context/AuthContext';
-import { AvailabilityResponse, BookingOrder, BranchItem, CourtAvailability } from '../types';
+import {
+  AvailabilityResponse,
+  BookingOrder,
+  BookingRecommendationItem,
+  BookingRecommendationsResponse,
+  BranchItem,
+  CourtAvailability,
+} from '../types';
 
 const VN_WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
@@ -69,6 +77,11 @@ export const BookingPage: React.FC = () => {
 
   const [selectedCourtId, setSelectedCourtId] = useState<string | null>(null);
   const [selectedHours, setSelectedHours] = useState<number[]>([]);
+  const [recommendationsData, setRecommendationsData] = useState<BookingRecommendationsResponse | null>(null);
+  const [recommendationsLoading, setRecommendationsLoading] = useState(false);
+  const [recommendationsError, setRecommendationsError] = useState('');
+  const recSeqRef = useRef(0);
+  const pendingSelectionRef = useRef<{ courtId: string; hours: number[] } | null>(null);
 
   const [customerName, setCustomerName] = useState(user?.full_name || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
@@ -111,10 +124,80 @@ export const BookingPage: React.FC = () => {
   );
 
   useEffect(() => {
-    setSelectedCourtId(null);
-    setSelectedHours([]);
+    const pending = pendingSelectionRef.current;
+    if (pending) {
+      pendingSelectionRef.current = null;
+      setSelectedCourtId(pending.courtId);
+      setSelectedHours(pending.hours);
+    } else {
+      setSelectedCourtId(null);
+      setSelectedHours([]);
+    }
     loadAvailability(playDate, filterBranchId, filterLocationId);
   }, [playDate, filterBranchId, filterLocationId, loadAvailability]);
+
+  const fetchRecommendations = useCallback(
+    async (courtId: string, targetDate: string, startHour: number, endHour: number) => {
+      const seq = ++recSeqRef.current;
+      setRecommendationsLoading(true);
+      setRecommendationsError('');
+      try {
+        const res = await getBookingRecommendations({
+          court_id: courtId,
+          play_date: targetDate,
+          start_hour: startHour,
+          end_hour: endHour,
+        });
+        if (seq !== recSeqRef.current) return;
+        setRecommendationsData(res);
+      } catch (err) {
+        if (seq !== recSeqRef.current) return;
+        setRecommendationsData(null);
+        setRecommendationsError(
+          err instanceof Error ? err.message : 'Không tải được gợi ý sân thay thế'
+        );
+      } finally {
+        if (seq === recSeqRef.current) {
+          setRecommendationsLoading(false);
+        }
+      }
+    },
+    []
+  );
+
+  const handleApplyRecommendation = (rec: BookingRecommendationItem) => {
+    const hours = Array.from(
+      { length: rec.end_hour - rec.start_hour },
+      (_, idx) => rec.start_hour + idx
+    );
+    setError('');
+    setRecommendationsData(null);
+    setRecommendationsError('');
+    if (filterCourtType !== 'ALL' && filterCourtType !== rec.court_type) {
+      setFilterCourtType('ALL');
+    }
+
+    const needsDateOrFilterChange =
+      rec.play_date !== playDate ||
+      (filterBranchId && rec.branch_id !== filterBranchId) ||
+      (filterLocationId && rec.location_id !== filterLocationId);
+
+    if (needsDateOrFilterChange) {
+      pendingSelectionRef.current = { courtId: rec.court_id, hours };
+      if (rec.play_date !== playDate) {
+        setPlayDate(rec.play_date);
+      }
+      if (filterBranchId && rec.branch_id !== filterBranchId) {
+        setFilterBranchId('');
+      }
+      if (filterLocationId && rec.location_id !== filterLocationId) {
+        setFilterLocationId('');
+      }
+    } else {
+      setSelectedCourtId(rec.court_id);
+      setSelectedHours(hours);
+    }
+  };
 
   const dateStrip = useMemo(() => {
     return Array.from({ length: 7 }).map((_, idx) => {
@@ -152,8 +235,15 @@ export const BookingPage: React.FC = () => {
   };
 
   const handleToggleSlot = (courtItem: CourtAvailability, hour: number, status: string) => {
-    if (status !== 'AVAILABLE') return;
+    if (status === 'PAST') return;
+    if (status !== 'AVAILABLE') {
+      setError(`Khung giờ ${formatHourRange(hour, hour + 1)} trên ${courtItem.court.name} hiện không khả dụng (${status}).`);
+      fetchRecommendations(courtItem.court.id, playDate, hour, hour + 1);
+      return;
+    }
     setError('');
+    setRecommendationsData(null);
+    setRecommendationsError('');
 
     if (selectedCourtId !== courtItem.court.id) {
       setSelectedCourtId(courtItem.court.id);
@@ -219,10 +309,16 @@ export const BookingPage: React.FC = () => {
       }
       navigate(`/checkout/${order.booking_code}`);
     } catch (err) {
+      const conflictCourtId = selectedCourtId;
+      const conflictStart = selectedHours[0];
+      const conflictEnd = selectedHours[selectedHours.length - 1] + 1;
       setError(err instanceof Error ? err.message : 'Đặt sân thất bại');
       setSelectedCourtId(null);
       setSelectedHours([]);
       loadAvailability(playDate, filterBranchId, filterLocationId, false);
+      if (conflictCourtId && conflictStart !== undefined) {
+        fetchRecommendations(conflictCourtId, playDate, conflictStart, conflictEnd);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -469,6 +565,97 @@ export const BookingPage: React.FC = () => {
         </AlertBanner>
       )}
 
+      {(recommendationsLoading || recommendationsError || recommendationsData) && (
+        <section
+          className="bg-white rounded-2xl border border-[#C3D1C7] p-4 sm:p-5 space-y-3"
+          data-testid="booking-recommendations-panel"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display font-bold text-base sm:text-lg text-charcoal">
+                Gợi ý sân &amp; khung giờ thay thế
+              </h2>
+              {recommendationsData && (
+                <p className="text-xs text-court-muted">
+                  Cho yêu cầu {recommendationsData.requested_court_name} ·{' '}
+                  {formatDateVN(recommendationsData.requested_play_date)} ·{' '}
+                  {formatHourRange(
+                    recommendationsData.requested_start_hour,
+                    recommendationsData.requested_end_hour
+                  )}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setRecommendationsData(null);
+                setRecommendationsError('');
+              }}
+              className="text-xs font-semibold text-court-muted hover:text-charcoal cursor-pointer"
+            >
+              Đóng gợi ý
+            </button>
+          </div>
+
+          {recommendationsLoading && <LoadingSkeleton rows={2} />}
+
+          {recommendationsError && (
+            <AlertBanner tone="warning" title="Không tải được gợi ý thay thế">
+              {recommendationsError}
+            </AlertBanner>
+          )}
+
+          {!recommendationsLoading && !recommendationsError && recommendationsData && (
+            <>
+              {recommendationsData.recommendations.length === 0 ? (
+                <p className="text-xs text-court-muted py-3 px-4 rounded-xl border border-dashed border-[#D4D6CD] bg-warm-white/60">
+                  Hiện chưa có sân hoặc khung giờ thay thế phù hợp trong khoảng thời gian lân cận.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {recommendationsData.recommendations.map((rec) => (
+                    <div
+                      key={`${rec.court_id}-${rec.play_date}-${rec.start_hour}`}
+                      className="rounded-xl border border-[#D4D6CD] bg-warm-white/50 p-3.5 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-sm text-charcoal">{rec.court_name}</span>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#D4D6CD] text-court">
+                            {rec.court_type}
+                          </span>
+                        </div>
+                        <p className="text-xs text-court-muted">
+                          {rec.location_name || 'Cơ sở mặc định'}
+                          {rec.branch_name ? ` · ${rec.branch_name}` : ''}
+                        </p>
+                        <p className="text-xs font-mono font-semibold text-charcoal tabular-nums">
+                          {formatDateVN(rec.play_date)} · {formatHourRange(rec.start_hour, rec.end_hour)}
+                        </p>
+                        <p className="text-xs font-bold text-court tabular-nums">
+                          Giá niêm yết: {formatVND(rec.total_price)}
+                        </p>
+                        <p className="text-[11px] text-terracotta font-medium">{rec.reason}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleApplyRecommendation(rec)}
+                      >
+                        Chọn phương án này
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p className="text-[11px] text-court-muted">{recommendationsData.notice}</p>
+            </>
+          )}
+        </section>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Court Cards & Time Slot Grids */}
         <div className="lg:col-span-2 space-y-5">
@@ -571,14 +758,24 @@ export const BookingPage: React.FC = () => {
                           'bg-white border-[#C3D1C7] text-charcoal hover:border-court hover:bg-[#F1F5F2] cursor-pointer';
                       } else if (slot.status === 'LOCKED') {
                         btnStyle =
-                          'bg-amber-50 border-amber-300 text-amber-900 cursor-not-allowed';
+                          'bg-amber-50 border-amber-300 text-amber-900 cursor-pointer hover:bg-amber-100';
+                      } else if (slot.status === 'BOOKED' || slot.status === 'MAINTENANCE') {
+                        btnStyle =
+                          'bg-[#ECEBE2] border-[#D4D6CD] text-[#6E746F] cursor-pointer hover:border-terracotta/60';
                       }
 
                       return (
                         <button
                           key={slot.start_hour}
                           type="button"
-                          disabled={!isAvailable}
+                          disabled={slot.status === 'PAST'}
+                          title={
+                            isAvailable
+                              ? undefined
+                              : slot.status === 'PAST'
+                                ? 'Khung giờ đã qua'
+                                : 'Khung giờ không khả dụng — nhấn để xem gợi ý thay thế'
+                          }
                           aria-pressed={isSelected}
                           aria-label={`${court.name}, khung giờ ${slot.label}, giá ${formatVND(
                             slot.price

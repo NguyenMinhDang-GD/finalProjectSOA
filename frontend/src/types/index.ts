@@ -388,3 +388,116 @@ export interface WeatherAdvisory {
   attribution: string;
   indoor_alternatives: IndoorCourtRecommendation[];
 }
+
+// ---- P03: Business Analytics & Booking Recommendations ----
+
+export interface UtilizationMetrics {
+  operating_hours: number;
+  maintenance_blocked_hours: number;
+  usable_hours: number;
+  confirmed_reserved_hours: number;
+  pending_held_hours: number;
+  available_hours: number;
+  no_show_hours: number;
+  admitted_scheduled_hours: number;
+  reservation_utilization_pct: number | null;
+  utilization_status: 'AVAILABLE' | 'NOT_APPLICABLE';
+}
+
+export interface CourtUtilizationItem extends UtilizationMetrics {
+  court_id: string;
+  court_name: string;
+  court_type: string;
+  court_status: string;
+  branch_id: string | null;
+  branch_name: string;
+  location_id: string | null;
+  location_name: string;
+}
+
+export interface DateUtilizationItem extends UtilizationMetrics {
+  play_date: string;
+  is_weekend: boolean;
+}
+
+export interface LocationUtilizationItem extends UtilizationMetrics {
+  location_id: string | null;
+  location_name: string;
+  branch_id: string | null;
+  branch_name: string;
+}
+
+export interface PeakOffPeakBreakdown {
+  peak: UtilizationMetrics;
+  off_peak: UtilizationMetrics;
+}
+
+export interface CourtUtilizationResponse {
+  start_date: string;
+  end_date: string;
+  reporting_timezone: string;
+  period_scope: 'HISTORICAL' | 'MIXED' | 'CURRENT_OR_FUTURE';
+  methodology_note: string;
+  summary: UtilizationMetrics;
+  peak_vs_off_peak: PeakOffPeakBreakdown;
+  by_court: CourtUtilizationItem[];
+  by_date: DateUtilizationItem[];
+  by_location: LocationUtilizationItem[];
+}
+
+export interface BookingRecommendationItem {
+  court_id: string;
+  court_name: string;
+  court_type: string;
+  branch_id: string | null;
+  branch_name: string;
+  location_id: string | null;
+  location_name: string;
+  play_date: string;
+  start_hour: number;
+  end_hour: number;
+  duration_hours: number;
+  total_price: number;
+  matches_court_type: boolean;
+  reason_code: string;
+  reason: string;
+}
+
+export interface BookingRecommendationsResponse {
+  requested_court_id: string;
+  requested_court_name: string;
+  requested_play_date: string;
+  requested_start_hour: number;
+  requested_end_hour: number;
+  requested_duration_hours: number;
+  requested_slot_available: boolean;
+  is_advisory_only: boolean;
+  notice: string;
+  recommendations: BookingRecommendationItem[];
+}
+
+export interface ReconciliationReasonBreakdownItem {
+  case_type: string;
+  case_count: number;
+  total_discrepancy_vnd: number;
+}
+
+export interface FinancialSummaryResponse {
+  start_date: string;
+  end_date: string;
+  reporting_timezone: string;
+  currency: string;
+  is_simulated: boolean;
+  simulation_notice: string;
+  date_basis_note: string;
+  gross_collected_vnd: number;
+  successful_refund_vnd: number;
+  net_collected_vnd: number;
+  successful_payment_count: number;
+  successful_refund_count: number;
+  failed_payment_count: number;
+  pending_refund_count: number;
+  pending_refund_vnd: number;
+  unresolved_reconciliation_count: number;
+  reconciliation_by_reason: ReconciliationReasonBreakdownItem[];
+}

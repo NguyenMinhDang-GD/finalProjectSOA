@@ -1,3 +1,4 @@
+from datetime import date
 import uuid
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy import desc, select
@@ -19,6 +20,7 @@ from app.schemas import (
     CreateRefundRequest,
     ExecuteRefundRequest,
     FinancialAuditLogResponse,
+    FinancialSummaryResponse,
     PaymentAttemptResponse,
     PaymentResponse,
     PaymentWebhookRequest,
@@ -452,3 +454,19 @@ async def admin_list_financial_audit_logs(
         stmt = stmt.where(FinancialAuditLog.entity_type == entity_type.strip().upper())
     rows = (await db.scalars(stmt)).all()
     return [FinancialAuditLogResponse.model_validate(r) for r in rows]
+
+
+@router.get("/admin/financial-summary", response_model=FinancialSummaryResponse)
+async def admin_financial_summary(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    _: dict = Depends(require_roles("ADMIN")),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.financial_analytics_service import get_financial_summary
+
+    return await get_financial_summary(
+        db,
+        start_date=start_date,
+        end_date=end_date,
+    )

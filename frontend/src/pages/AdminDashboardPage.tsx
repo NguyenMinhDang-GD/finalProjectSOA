@@ -23,6 +23,7 @@ import {
   LoadingSkeleton,
 } from '../components/ui/FeedbackStates';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import AdminAnalyticsSection from '../components/AdminAnalyticsSection';
 import { useAuth } from '../context/AuthContext';
 import {
   AdminStats,
@@ -43,6 +44,7 @@ import {
 } from '../types';
 
 type AdminTab =
+  | 'analytics'
   | 'courts'
   | 'pricing'
   | 'bookings'
@@ -506,6 +508,12 @@ export const AdminDashboardPage: React.FC = () => {
     items: Array<{ key: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }>;
   }> = [
     {
+      group: 'Phân tích & Báo cáo',
+      items: [
+        { key: 'analytics', label: 'Công suất & Tài chính', icon: BarChart3 },
+      ],
+    },
+    {
       group: 'Cơ sở & Hạ tầng',
       items: [
         { key: 'courts', label: 'Chi nhánh & Sân', icon: Building2 },
@@ -664,6 +672,9 @@ export const AdminDashboardPage: React.FC = () => {
             <LoadingSkeleton rows={4} />
           ) : (
             <>
+      {/* TAB 0: BUSINESS ANALYTICS & SIMULATED FINANCIAL SUMMARY */}
+      {tab === 'analytics' && <AdminAnalyticsSection branches={branches} courts={courts} />}
+
       {/* TAB 1: BRANCHES -> LOCATIONS -> COURTS */}
       {tab === 'courts' && (
         <div className="space-y-6">

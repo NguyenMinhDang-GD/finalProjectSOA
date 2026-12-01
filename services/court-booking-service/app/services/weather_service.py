@@ -236,10 +236,10 @@ async def get_court_weather_advisory(
     start_hour: int,
     end_hour: int,
 ) -> WeatherAdvisoryResponse:
-    if start_hour < 5 or end_hour > 23 or start_hour >= end_hour:
+    if start_hour < 5 or end_hour > 22 or start_hour >= end_hour:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Khung giờ phải nằm trong khoảng 05:00 - 23:00 và giờ bắt đầu < giờ kết thúc",
+            detail="Khung giờ phải nằm trong khoảng 05:00 - 22:00 và giờ bắt đầu < giờ kết thúc",
         )
 
     court = await db.scalar(

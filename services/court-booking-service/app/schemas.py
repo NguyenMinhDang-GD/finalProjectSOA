@@ -408,3 +408,94 @@ class WeatherAdvisoryResponse(BaseModel):
     freshness_status: str = "UNAVAILABLE"
     attribution: str = "Dữ liệu thời tiết từ Open-Meteo (open-meteo.com)"
     indoor_alternatives: list[IndoorCourtRecommendationItem] = []
+
+
+# ---- P03: Utilization Analytics & Alternative Recommendations ----
+
+UtilizationStatus = Literal["AVAILABLE", "NOT_APPLICABLE"]
+PeriodScope = Literal["HISTORICAL", "MIXED", "CURRENT_OR_FUTURE"]
+
+
+class UtilizationMetrics(BaseModel):
+    operating_hours: int
+    maintenance_blocked_hours: int
+    usable_hours: int
+    confirmed_reserved_hours: int
+    pending_held_hours: int
+    available_hours: int
+    no_show_hours: int
+    admitted_scheduled_hours: int
+    reservation_utilization_pct: float | None = None
+    utilization_status: UtilizationStatus
+
+
+class CourtUtilizationItem(UtilizationMetrics):
+    court_id: uuid.UUID
+    court_name: str
+    court_type: str
+    court_status: str
+    branch_id: uuid.UUID | None = None
+    branch_name: str = ""
+    location_id: uuid.UUID | None = None
+    location_name: str = ""
+
+
+class DateUtilizationItem(UtilizationMetrics):
+    play_date: date
+    is_weekend: bool
+
+
+class LocationUtilizationItem(UtilizationMetrics):
+    location_id: uuid.UUID | None = None
+    location_name: str
+    branch_id: uuid.UUID | None = None
+    branch_name: str = ""
+
+
+class PeakOffPeakBreakdown(BaseModel):
+    peak: UtilizationMetrics
+    off_peak: UtilizationMetrics
+
+
+class CourtUtilizationResponse(BaseModel):
+    start_date: date
+    end_date: date
+    reporting_timezone: str = "Asia/Ho_Chi_Minh"
+    period_scope: PeriodScope
+    methodology_note: str
+    summary: UtilizationMetrics
+    peak_vs_off_peak: PeakOffPeakBreakdown
+    by_court: list[CourtUtilizationItem]
+    by_date: list[DateUtilizationItem]
+    by_location: list[LocationUtilizationItem]
+
+
+class BookingRecommendationItem(BaseModel):
+    court_id: uuid.UUID
+    court_name: str
+    court_type: str
+    branch_id: uuid.UUID | None = None
+    branch_name: str = ""
+    location_id: uuid.UUID | None = None
+    location_name: str = ""
+    play_date: date
+    start_hour: int
+    end_hour: int
+    duration_hours: int
+    total_price: int
+    matches_court_type: bool
+    reason_code: str
+    reason: str
+
+
+class BookingRecommendationsResponse(BaseModel):
+    requested_court_id: uuid.UUID
+    requested_court_name: str
+    requested_play_date: date
+    requested_start_hour: int
+    requested_end_hour: int
+    requested_duration_hours: int
+    requested_slot_available: bool
+    is_advisory_only: bool = True
+    notice: str = "Gợi ý chỉ mang tính tham khảo tại thời điểm kiểm tra, không giữ chỗ trước."
+    recommendations: list[BookingRecommendationItem] = []

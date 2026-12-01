@@ -113,3 +113,58 @@ export function todayVN(): string {
   const vnTime = new Date(now.getTime() + 7 * 60 * 60 * 1000);
   return vnTime.toISOString().slice(0, 10);
 }
+
+export function daysAgoVN(days: number): string {
+  const now = new Date();
+  const vnTime = new Date(now.getTime() + 7 * 60 * 60 * 1000 - days * 24 * 60 * 60 * 1000);
+  return vnTime.toISOString().slice(0, 10);
+}
+
+import type {
+  BookingRecommendationsResponse,
+  CourtUtilizationResponse,
+  FinancialSummaryResponse,
+} from '../types';
+
+export async function getAdminUtilization(params: {
+  start_date: string;
+  end_date: string;
+  branch_id?: string;
+  location_id?: string;
+  court_id?: string;
+}): Promise<CourtUtilizationResponse> {
+  const qs = new URLSearchParams({
+    start_date: params.start_date,
+    end_date: params.end_date,
+  });
+  if (params.branch_id) qs.set('branch_id', params.branch_id);
+  if (params.location_id) qs.set('location_id', params.location_id);
+  if (params.court_id) qs.set('court_id', params.court_id);
+  return apiRequest<CourtUtilizationResponse>(`/api/bookings/admin/utilization?${qs.toString()}`);
+}
+
+export async function getAdminFinancialSummary(params: {
+  start_date: string;
+  end_date: string;
+}): Promise<FinancialSummaryResponse> {
+  const qs = new URLSearchParams({
+    start_date: params.start_date,
+    end_date: params.end_date,
+  });
+  return apiRequest<FinancialSummaryResponse>(`/api/payments/admin/financial-summary?${qs.toString()}`);
+}
+
+export async function getBookingRecommendations(params: {
+  court_id: string;
+  play_date: string;
+  start_hour: number;
+  end_hour: number;
+}): Promise<BookingRecommendationsResponse> {
+  const qs = new URLSearchParams({
+    court_id: params.court_id,
+    play_date: params.play_date,
+    start_hour: String(params.start_hour),
+    end_hour: String(params.end_hour),
+  });
+  return apiRequest<BookingRecommendationsResponse>(`/api/bookings/recommendations?${qs.toString()}`);
+}

@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -220,3 +220,39 @@ class CashCollectRequest(BaseModel):
 class SyncRevisionRequest(BaseModel):
     expected_amount: int = Field(gt=0)
     booking_revision: int = Field(ge=1)
+
+
+# ---- P03: Simulated Financial Analytics ----
+
+
+class ReconciliationReasonBreakdownItem(BaseModel):
+    case_type: str
+    case_count: int
+    total_discrepancy_vnd: int
+
+
+class FinancialSummaryResponse(BaseModel):
+    start_date: date
+    end_date: date
+    reporting_timezone: str = "Asia/Ho_Chi_Minh"
+    currency: str = "VND"
+    is_simulated: bool = True
+    simulation_notice: str = (
+        "Dữ liệu tài chính mô phỏng (Simulated Cash Flow), không phải giao dịch ngân hàng thật "
+        "và không phản ánh lợi nhuận kế toán."
+    )
+    date_basis_note: str = (
+        "Tiền thu ghi nhận theo từng bản ghi PaymentAttempt hợp lệ (SUCCEEDED, OVERPAID, UNDERPAID, DUPLICATE, LATE) "
+        "căn cứ thời điểm created_at (loại trừ FAILED và webhook callback replay trùng lặp); "
+        "hoàn tiền tính theo completed_at của RefundTransaction SUCCEEDED; đối soát tính theo created_at của hồ sơ OPEN/IN_REVIEW."
+    )
+    gross_collected_vnd: int
+    successful_refund_vnd: int
+    net_collected_vnd: int
+    successful_payment_count: int
+    successful_refund_count: int
+    failed_payment_count: int
+    pending_refund_count: int
+    pending_refund_vnd: int
+    unresolved_reconciliation_count: int
+    reconciliation_by_reason: list[ReconciliationReasonBreakdownItem] = []
