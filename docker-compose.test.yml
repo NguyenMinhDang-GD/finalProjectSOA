@@ -58,6 +58,8 @@ services:
       JWT_SECRET: test-only-jwt-secret-p01
       JWT_EXPIRE_MINUTES: 60
       INTERNAL_API_KEY: test-only-internal-key-p01
+      ENABLE_GOOGLE_AUTH: ${ENABLE_GOOGLE_AUTH:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:
       - "18001:8001"
     depends_on:

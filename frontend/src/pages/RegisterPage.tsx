@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, UserPlus } from 'lucide-react';
 import authEditorialImg from '../assets/images/auth-editorial.webp';
 import { BrandLockup } from '../components/brand/BrandLogo';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { Button } from '../components/ui/Button';
 import { AlertBanner } from '../components/ui/FeedbackStates';
 import { useAuth } from '../context/AuthContext';
@@ -174,6 +175,12 @@ export const RegisterPage: React.FC = () => {
               {submitting ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
             </Button>
           </form>
+
+          <GoogleSignInButton
+            mode="signup"
+            onSuccess={() => navigate('/')}
+            onError={(msg) => setError(msg)}
+          />
 
           <p className="text-sm text-court-muted">
             Đã có tài khoản?{' '}

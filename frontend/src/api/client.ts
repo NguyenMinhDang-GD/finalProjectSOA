@@ -79,7 +79,7 @@ export async function apiRequest<T>(
     headers['X-Guest-Token'] = guestToken;
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(path, { credentials: 'same-origin', ...options, headers });
   const text = await res.text();
   let data: unknown = null;
   try {

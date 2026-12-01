@@ -6,8 +6,19 @@ export interface User {
   full_name: string;
   phone: string;
   role: UserRole;
+  auth_provider?: 'LOCAL' | 'GOOGLE';
   is_active: boolean;
   created_at: string;
+}
+
+export interface GoogleConfigResponse {
+  enabled: boolean;
+  client_id: string | null;
+}
+
+export interface GoogleChallengeResponse {
+  nonce: string;
+  expires_in: number;
 }
 
 export interface AuthResponse {

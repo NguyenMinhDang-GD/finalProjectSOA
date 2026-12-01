@@ -27,6 +27,20 @@ class CreateUserByAdminRequest(BaseModel):
     role: RoleType = "STAFF"
 
 
+class GoogleAuthRequest(BaseModel):
+    credential: str = Field(min_length=20, max_length=8192)
+
+
+class GoogleChallengeResponse(BaseModel):
+    nonce: str
+    expires_in: int
+
+
+class GoogleConfigResponse(BaseModel):
+    enabled: bool
+    client_id: str | None = None
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -35,6 +49,7 @@ class UserResponse(BaseModel):
     full_name: str
     phone: str
     role: str
+    auth_provider: str = "LOCAL"
     is_active: bool
     created_at: datetime
 

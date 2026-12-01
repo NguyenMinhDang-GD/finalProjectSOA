@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ChevronDown, Eye, EyeOff, KeyRound, LogIn } from 'lucide-react';
 import authEditorialImg from '../assets/images/auth-editorial.webp';
 import { BrandLockup } from '../components/brand/BrandLogo';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { Button } from '../components/ui/Button';
 import { AlertBanner } from '../components/ui/FeedbackStates';
 import { useAuth } from '../context/AuthContext';
@@ -144,6 +145,16 @@ export const LoginPage: React.FC = () => {
               {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
             </Button>
           </form>
+
+          <GoogleSignInButton
+            mode="signin"
+            onSuccess={(u) => {
+              if (u.role === 'STAFF') navigate('/staff/scanner');
+              else if (u.role === 'ADMIN') navigate('/admin');
+              else navigate('/');
+            }}
+            onError={(msg) => setError(msg)}
+          />
 
           <p className="text-sm text-court-muted">
             Chưa có tài khoản?{' '}

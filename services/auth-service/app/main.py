@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.database import AsyncSessionLocal, Base, engine
+from app.database import AsyncSessionLocal, Base, engine, run_auth_migrations
 from app.metrics import metrics_router, prometheus_middleware
 from app.routers.auth import router as auth_router
 from app.services.auth_service import seed_default_users
@@ -11,8 +11,10 @@ from app.services.auth_service import seed_default_users
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings.validate_production_settings()
+    settings.validate_google_settings()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    await run_auth_migrations()
     async with AsyncSessionLocal() as db:
         await seed_default_users(db)
     yield
