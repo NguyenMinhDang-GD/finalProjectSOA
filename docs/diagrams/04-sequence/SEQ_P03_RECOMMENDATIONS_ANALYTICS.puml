@@ -1,0 +1,91 @@
+' Source of Truth: P05 v1.2 (baseline 76c1b9b980d2c6cbacd6a7e06bd2312b8741eaea)
+' Sources: services/court-booking-service/app/services/analytics_service.py, services/payment-service/app/services/financial_analytics_service.py, services/notification-service/app/services/email_service.py
+@startuml SEQ_BOOKING_RECOMMENDATIONS
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+actor "Guest / Customer" as User
+participant "web-frontend\n(BookingPage)" as FE
+participant "api-gateway\n(Nginx)" as GW
+participant "court-booking-service\n(analytics_service)" as CBS
+database "booking_db" as BDB
+
+User -> FE : Clicks unavailable slot or hits 409 Conflict
+FE -> GW : GET /api/bookings/recommendations\n(court_id, play_date, start_hour, end_hour)
+GW -> CBS : Forward read-only request
+CBS -> BDB : Query active Courts, PricingRules,\nBookingSlots (LOCKED/BOOKED), MaintenanceBlocks\nover [play_date, play_date + 1]
+BDB --> CBS : Current availability & pricing rows
+CBS -> CBS : Deterministic 8-tier ranking (max 5 results,\n05:00-22:00, excludes past/maintenance/occupied,\nno Redis lock or slot reservation created)
+CBS --> GW : 200 BookingRecommendationsResponse\n(is_advisory_only=true)
+GW --> FE : Display up to 5 alternatives + reasons
+User -> FE : Clicks "Select this option"
+FE -> FE : Populate booking form (no auto-booking)
+@enduml
+
+@startuml SEQ_ADMIN_ANALYTICS
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+actor Admin
+participant "web-frontend\n(AdminAnalyticsSection)" as FE
+participant "api-gateway\n(Nginx)" as GW
+participant "court-booking-service\n(analytics_service)" as CBS
+database "booking_db" as BDB
+participant "payment-service\n(financial_analytics_service)" as PAY
+database "payment_db" as PDB
+
+Admin -> FE : Opens Utilization & Finance tab\nwith date & scope filters
+par Independent Service Composition (Promise.allSettled)
+  FE -> GW : GET /api/bookings/admin/utilization\n(start_date, end_date, filters, ADMIN JWT)
+  GW -> CBS : Forward (require_roles("ADMIN"), <= 31 days)
+  CBS -> BDB : Aggregate Courts, PricingRules,\nMaintenanceBlocks, BookingOrders & BookingSlots
+  BDB --> CBS : Operational rows
+  CBS --> GW : 200 CourtUtilizationResponse
+  GW --> FE : Utilization metrics (or warning on error)
+else
+  FE -> GW : GET /api/payments/admin/financial-summary\n(start_date, end_date, ADMIN JWT)
+  GW -> PAY : Forward (require_roles("ADMIN"), <= 90 days)
+  PAY -> PDB : Aggregate PaymentAttempt receipts,\nRefundTransactions (SUCCEEDED), ReconciliationCases
+  PDB --> PAY : Receipt-level & refund totals (integer VND)
+  PAY --> GW : 200 FinancialSummaryResponse (is_simulated=true)
+  GW --> FE : Simulated financial metrics (or warning on error)
+end
+@enduml
+
+@startuml SEQ_NOTIFICATION_SMTP
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+participant "RabbitMQ\n(pickleball.events)" as RMQ
+participant "notification-service" as NOTIF
+database "notification_db" as NDB
+participant "Mailpit\n(mailpit:1025)" as MP
+participant "Gmail SMTP\n(smtp.gmail.com:587)" as GMAIL
+participant "RabbitMQ DLQ\n(pickleball.dlq)" as DLQ
+
+RMQ -> NOTIF : Deliver ticket.issued (event_id)
+NOTIF -> NDB : Check InboxEvent & NotificationLog dedup
+alt Duplicate event_id
+  NOTIF -> RMQ : Ack (skip duplicate send)
+else New event
+  alt NOTIFICATION_MODE == MAILPIT
+    NOTIF -> MP : SMTP send HTML + QR PNG attachment
+    MP --> NOTIF : SMTP 250 Accepted
+  else NOTIFICATION_MODE == GMAIL_SMTP (ENABLE_EXTERNAL_EMAIL=true)
+    alt Recipient not in ALLOWED_EXTERNAL_RECIPIENTS
+      NOTIF -> NDB : Record NotificationLog (status=FAILED)
+      NOTIF -> DLQ : Reject non-retryable -> Dead Letter Queue
+    else Allowlisted recipient
+      NOTIF -> GMAIL : SMTP STARTTLS :587 (TLS cert verified)
+      alt SMTP 250 Accepted
+        GMAIL --> NOTIF : Accepted (does not guarantee inbox delivery)
+      else Transient SMTP Error (retry up to 3x) or Permanent Auth/5xx Error
+        NOTIF -> NDB : Record NotificationLog (status=FAILED, masked error)
+        NOTIF -> DLQ : Route to DLQ after failure/max retries
+      end
+    end
+  end
+  NOTIF -> NDB : Commit NotificationLog (status=SENT) + InboxEvent\n(residual crash window between SMTP send & DB commit)
+  NOTIF -> RMQ : Ack message
+end
+@enduml

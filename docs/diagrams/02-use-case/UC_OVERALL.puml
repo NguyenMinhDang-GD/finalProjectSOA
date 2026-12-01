@@ -1,10 +1,11 @@
-' Target branch: upgrade/soa-complete | Baseline commit: 666962975c28f92d1f3837c52a6f74a724d0f88c
-' Includes uncommitted B04 changes: Yes | Phase: B00-B04 | Revision: v1.0-b04-draft
+' Source of Truth: P05 v1.2 (baseline 76c1b9b980d2c6cbacd6a7e06bd2312b8741eaea)
 ' Sources: frontend/src/App.tsx, services/*/app/routers/*.py
 @startuml UC_OVERALL
-title Pickleball SOA Arena — Overall Use Case Diagram
 left to right direction
+skinparam backgroundColor #FFFFFF
 skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 8
 
 actor "Guest\n(Unauthenticated)" as Guest
 actor "Customer\n(CUSTOMER)" as Customer
@@ -15,16 +16,18 @@ Guest <|-- Customer
 Staff <|-- Admin
 
 rectangle "Pickleball SOA Arena" {
-  usecase "View Branches, Courts & Availability" as UC_AVAIL
-  usecase "Register & Login" as UC_AUTH
+  usecase "Browse Courts & Availability\n(05:00-22:00)" as UC_AVAIL
+  usecase "Register & Login\n(Local Password)" as UC_AUTH
+  usecase "Sign In / Sign Up with Google\n(CUSTOMER only)" as UC_GOOGLE
   usecase "Create Online Booking" as UC_BOOK
+  usecase "View Alternative Slot\nRecommendations" as UC_RECOMMEND
+  usecase "View Weather Advisory &\nIndoor Alternatives" as UC_WEATHER
   usecase "View Booking & QR Ticket\n(JWT or X-Guest-Token)" as UC_LOOKUP
   usecase "Simulated Online Payment\n& Retry" as UC_PAY
   usecase "Reschedule Booking" as UC_RESCHED
   usecase "Cancel Booking & Request\nPolicy Refund" as UC_CANCEL
   usecase "View My Bookings" as UC_MY
   usecase "View Maintenance Schedule" as UC_MAINT_VIEW
-  usecase "View Weather Advisory &\nIndoor Alternatives" as UC_WEATHER
 
   usecase "Scan QR & Admit Check-in" as UC_SCAN
   usecase "Create Walk-in Booking" as UC_WALKIN
@@ -35,20 +38,24 @@ rectangle "Pickleball SOA Arena" {
   usecase "Manage Branches, Locations,\nCourts & Pricing Rules" as UC_MASTER
   usecase "Manage Users" as UC_USERS
   usecase "Schedule / Cancel\nCourt Maintenance" as UC_MAINT_ADMIN
-  usecase "Manage Refunds\n(Approve / Reject / Execute)" as UC_REFUND_ADMIN
+  usecase "Manage Simulated Refunds\n(Approve / Reject / Execute)" as UC_REFUND_ADMIN
   usecase "Resolve Reconciliation Cases" as UC_RECON
+  usecase "View Court Utilization &\nSimulated Financial Analytics" as UC_ANALYTICS
   usecase "View Audit & Email Logs" as UC_AUDIT
 }
 
+actor "Google Identity\n(OIDC)" as GoogleExt <<external>>
+actor "Open-Meteo\nWeather API" as WeatherExt <<external>>
+
 Guest --> UC_AVAIL
 Guest --> UC_AUTH
+Guest --> UC_GOOGLE
 Guest --> UC_BOOK
 Guest --> UC_LOOKUP
 Guest --> UC_PAY
 Guest --> UC_RESCHED
 Guest --> UC_CANCEL
 Guest --> UC_MAINT_VIEW
-Guest --> UC_WEATHER
 
 Customer --> UC_MY
 
@@ -59,21 +66,26 @@ Staff --> UC_NOSHOW
 Staff --> UC_COMPLETE
 Staff --> UC_MAINT_VIEW
 Staff --> UC_LOOKUP
+Staff --> UC_AUTH
 
 Admin --> UC_MASTER
 Admin --> UC_USERS
 Admin --> UC_MAINT_ADMIN
 Admin --> UC_REFUND_ADMIN
 Admin --> UC_RECON
+Admin --> UC_ANALYTICS
 Admin --> UC_AUDIT
+
+UC_GOOGLE -- GoogleExt
+UC_WEATHER -- WeatherExt
 
 UC_BOOK ..> UC_AVAIL : <<include>>
 UC_WALKIN ..> UC_AVAIL : <<include>>
 UC_RESCHED ..> UC_AVAIL : <<include>>
-UC_PAY ..> UC_BOOK : <<extend>>
-UC_WEATHER ..> UC_BOOK : <<extend>>\n(non-blocking advisory)
-UC_WEATHER ..> UC_RESCHED : <<extend>>\n(non-blocking advisory)
-UC_CANCEL ..> UC_REFUND_ADMIN : <<extend>>\n(when PAID)
-UC_WALKIN ..> UC_CASH : <<extend>>\n(counter payment)
+
+UC_RECOMMEND ..> UC_BOOK : <<extend>>\n(slot unavailable)
+UC_WEATHER ..> UC_BOOK : <<extend>>\n(advisory)
+UC_WEATHER ..> UC_RESCHED : <<extend>>\n(advisory)
+UC_CASH ..> UC_WALKIN : <<extend>>\n(counter payment)
 
 @enduml

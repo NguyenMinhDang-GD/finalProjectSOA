@@ -1,22 +1,13 @@
-# Chương 21 — UML & Sơ đồ Kiến trúc (16 File PlantUML / 41 Blocks)
+# Chương 21: Hệ thống Sơ đồ UML, ERD và Kiến trúc (v1.2 — P05)
 
-## Mục tiêu học tập
-- Biết vị trí, mục đích, nguồn mã nguồn và cách trình bày toàn bộ **16 file PlantUML (41 diagram blocks)** đã đóng băng cho báo cáo học thuật (`READY_TO_DRAW`).
+## 1. Tổng quan bộ sơ đồ chuẩn hóa (`docs/diagrams/`)
 
-## Kho sơ đồ (`docs/diagrams/`)
+Toàn bộ sơ đồ kỹ thuật được quản lý bằng PlantUML (`17` tệp `.puml`, `48` diagram blocks) trên nhánh `upgrade/soa-v1.2` và đã được kiểm tra render cục bộ bằng **PlantUML `v1.2024.8` + Java `26.0.2.1` + Graphviz `dot.exe`** (`EXIT_CODE=0`, `48/48` PNG thành công).
 
-| Nhóm | File & Block IDs | Vai trò trong Báo cáo |
-|---|---|---|
-| **01. ERD (6 blocks)** | `ERD_CONCEPTUAL.puml`, `ERD_AUTH_DB.puml`, `ERD_BOOKING_DB.puml`, `ERD_PAYMENT_DB.puml`, `ERD_CHECKIN_DB.puml`, `ERD_NOTIFICATION_DB.puml` | **Báo cáo chính:** Tách rõ FK vật lý (trong `booking_db`) với tham chiếu logic chéo DB (nét đứt). |
-| **02. Use Case (4 blocks)** | `UC_OVERALL.puml` (`UC_OVERALL`), `UC_BY_ACTOR.puml` (`UC_GUEST_AND_CUSTOMER`, `UC_STAFF`, `UC_ADMIN`) | **Báo cáo chính:** 4 actors, `<<include>>` xem lịch, `<<extend>>` thanh toán, hoàn tiền, thời tiết (`UC_WEATHER`). |
-| **03. Activity (12 blocks)** | `ACT_CUSTOMER_FLOWS.puml` (`ACT_AUTH`, `ACT_COURT_BOOKING`, `ACT_SIMULATED_PAYMENT`, `ACT_LOOKUP`, `ACT_RESCHEDULING`, `ACT_CANCELLATION_REFUND`, `ACT_WEATHER_ADVISORY`); `ACT_OPERATIONS_FLOWS.puml` (`ACT_QR_CHECKIN`, `ACT_WALKIN_AND_CASH`, `ACT_MAINTENANCE`, `ACT_NO_SHOW_AND_COMPLETE`, `ACT_RECONCILIATION`) | **Báo cáo chính + Phụ lục:** Rẽ nhánh lỗi 409/400, weather non-blocking. |
-| **04. Sequence (11 blocks)** | `SEQ_BOOKING_PAYMENT_QR.puml` (`SEQ_AUTH`, `SEQ_BOOKING_CREATION`, `SEQ_PAYMENT_AND_TICKET`, `SEQ_QR_CHECKIN`); `SEQ_SAGA_AND_COMPENSATION.puml` (`SEQ_CANCEL_REFUND_SAGA`, `SEQ_LATE_PAYMENT_COMPENSATION`); `SEQ_OPERATIONS_B03.puml` (`SEQ_RESCHEDULING`, `SEQ_WALKIN_CASH`, `SEQ_MAINTENANCE_CONCURRENCY`, `SEQ_NOSHOW_AND_COMPLETE`); `SEQ_WEATHER_OPEN_METEO.puml` (`SEQ_WEATHER_OPEN_METEO`) | **Báo cáo chính:** Phân biệt rõ mũi tên đồng bộ HTTP và bất đồng bộ Outbox -> RabbitMQ -> Inbox. |
-| **05. Architecture & State Machines (8 blocks)** | `ARCH_SYSTEM_COMPONENT_DEPLOY.puml` (`ARCH_SYSTEM_CONTEXT`, `ARCH_COMPONENT`, `ARCH_DEPLOYMENT`); `ARCH_STATE_MACHINES.puml` (`SM_BOOKING`, `SM_ADMISSION`, `SM_PAYMENT`, `SM_REFUND`, `SM_RECONCILIATION`) | **Báo cáo chính:** Dev vs Prod (`pkb-internal`), Open-Meteo là node ngoài Docker, 5 máy trạng thái trực giao. |
+- **Sơ đồ Use Case**: `UC_OVERALL` ([UC_OVERALL.puml](../diagrams/02-use-case/UC_OVERALL.puml)), `UC_GUEST_AND_CUSTOMER`, `UC_STAFF`, `UC_ADMIN` ([UC_BY_ACTOR.puml](../diagrams/02-use-case/UC_BY_ACTOR.puml)) — cập nhật Google OIDC (`CUSTOMER` only), gợi ý thay thế (`<<extend>>`), phân tích công suất & tài chính Admin.
+- **Distributed ERD duy nhất trong báo cáo (`REPORT_ERD_COUNT = 1`)**: `ERD_CONCEPTUAL` ([ERD_CONCEPTUAL.puml](../diagrams/01-erd/ERD_CONCEPTUAL.puml)) — thể hiện rõ 5 database (`auth_db`, `booking_db`, `payment_db`, `checkin_db`, `notification_db`), bảng `users` (`auth_provider`, `google_sub`, `password_hash` nullable), bảng `google_auth_nonces` (không có FK tới `users`), bảng `payment_attempts`, và các bảng `outbox_events`/`inbox_events`. Các ERD chi tiết từng service (`ERD_AUTH_DB`, `ERD_BOOKING_DB`, ...) chỉ dùng làm tài liệu tham khảo phụ.
+- **Activity Diagrams**: `ACT_CUSTOMER_FLOWS.puml` (gồm `ACT_AUTH`, `ACT_GOOGLE_AUTH`, `ACT_BOOKING_RECOMMENDATIONS`) và `ACT_OPERATIONS_FLOWS.puml` (gồm `ACT_ADMIN_ANALYTICS`).
+- **Sequence Diagrams**: `SEQ_BOOKING_PAYMENT_QR.puml` (`SEQ_AUTH`, `SEQ_GOOGLE_AUTH`, `SEQ_BOOKING_CREATION`, `SEQ_PAYMENT_AND_TICKET`, `SEQ_QR_CHECKIN`), `SEQ_SAGA_AND_COMPENSATION.puml`, `SEQ_OPERATIONS_B03.puml`, `SEQ_WEATHER_OPEN_METEO.puml`, và `SEQ_P03_RECOMMENDATIONS_ANALYTICS.puml` (`SEQ_BOOKING_RECOMMENDATIONS`, `SEQ_ADMIN_ANALYTICS`, `SEQ_NOTIFICATION_SMTP`).
+- **Architecture & State Machines**: `ARCH_SYSTEM_COMPONENT_DEPLOY.puml` (`ARCH_SYSTEM_CONTEXT`, `ARCH_COMPONENT`, `ARCH_DEPLOYMENT`) và `ARCH_STATE_MACHINES.puml` (`SM_BOOKING`, `SM_ADMISSION`, `SM_PAYMENT`, `SM_REFUND`, `SM_RECONCILIATION`).
 
-## Cách trình bày trước giảng viên
-- Khi trình bày **ERD**: nhấn mạnh *không có FK vật lý chéo DB*.
-- Khi trình bày **Sequence**: nhấn mạnh *Outbox chỉ publish sau khi DB `COMMIT`*.
-- Khi trình bày **Deployment**: nhấn mạnh *Open-Meteo nằm ngoài Docker (Internet HTTPS), không phải container cục bộ*.
-
-## Tóm tắt ôn tập
-16 file, 41 block đã kiểm tra hợp lệ bằng PlantUML `1.2024.8` (`CHECKONLY_EXIT=0`, `RENDER_EXIT=0`), `POSTGRESQL_SCHEMA_CHANGED = NO`.
+Xem danh mục chi tiết, trạng thái và URL GitHub tại [DIAGRAM_READINESS_TRACKER.md](../diagrams/DIAGRAM_READINESS_TRACKER.md).

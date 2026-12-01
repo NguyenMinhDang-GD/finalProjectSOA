@@ -1,16 +1,19 @@
-' Target branch: upgrade/soa-complete | Baseline commit: 219531abeff4bd78adee175861c67859804b6c08
-' Includes uncommitted B03 changes: No | Phase: B00-B01 | Revision: v1.0-b03-draft
-' Sources: services/auth-service/app/models.py, services/auth-service/app/main.py
+' Source of Truth: P05 v1.2 (baseline 76c1b9b980d2c6cbacd6a7e06bd2312b8741eaea)
+' Supplementary Reference Only — Official Report ERD is ERD_CONCEPTUAL
+' Sources: services/auth-service/app/models.py, services/auth-service/app/database.py
 @startuml ERD_AUTH_DB
-title Database ERD: auth_db (auth-service)
 hide circle
+skinparam backgroundColor #FFFFFF
 skinparam linetype ortho
+skinparam shadowing false
 
 entity "users" as users {
   * **id** : UUID <<PK, default=uuid4>>
   --
   * **email** : VARCHAR(255) <<NOT NULL, UQ, IX>>
-  * **password_hash** : VARCHAR(255) <<NOT NULL>>
+  password_hash : VARCHAR(255) <<NULL>>
+  * **auth_provider** : VARCHAR(20) <<NOT NULL, default='LOCAL'>>
+  google_sub : VARCHAR(255) <<NULL, UQ, IX>>
   * **full_name** : VARCHAR(150) <<NOT NULL>>
   * **phone** : VARCHAR(30) <<NOT NULL, default=''>>
   * **role** : VARCHAR(20) <<NOT NULL, default='CUSTOMER'>>
@@ -18,8 +21,21 @@ entity "users" as users {
   * **created_at** : TIMESTAMPTZ <<NOT NULL, default=now()>>
 }
 
+entity "google_auth_nonces" as google_auth_nonces {
+  * **id** : UUID <<PK, default=uuid4>>
+  --
+  * **nonce_hash** : VARCHAR(64) <<NOT NULL, UQ, IX>>
+  * **browser_binding_hash** : VARCHAR(64) <<NOT NULL, IX>>
+  * **expires_at** : TIMESTAMPTZ <<NOT NULL>>
+  consumed_at : TIMESTAMPTZ <<NULL>>
+  * **created_at** : TIMESTAMPTZ <<NOT NULL, default=now()>>
+}
+
 note right of users
   Roles: CUSTOMER | STAFF | ADMIN
+  Auth providers: LOCAL | GOOGLE
+  Google accounts provision CUSTOMER only.
+  No FK between google_auth_nonces and users.
   Referenced logically by:
   - booking_db.booking_orders.user_id
 end note

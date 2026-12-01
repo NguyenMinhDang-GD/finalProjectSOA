@@ -373,3 +373,21 @@ Mỗi câu hỏi gồm: **(1) Trả lời ngắn khi vấn đáp**, **(2) Giải
 105. **Q105: Dự án cần làm thêm gì nếu muốn đưa ra vận hành thương mại thật?**  
      - *Ngắn:* Tích hợp cổng thanh toán & email thật, TLS termination, nâng cấp thư viện `pip-audit`/`npm audit`, đa replica + distributed weather lock, đo GPS sân thật, và test webcam vật lý.  
      - *Nguồn:* `docs/academic/CH23_LIMITATIONS_AND_FUTURE.md`.
+
+
+---
+
+## Bổ sung Bảo vệ Đồ án v1.2 (P01–P04 — Feature Freeze `76c1b9b`)
+
+1. **Tại sao Google Identity Services (OIDC) chỉ cấp quyền `CUSTOMER` và không tự động liên kết (auto-link) tài khoản mật khẩu sẵn có?**
+   - Để chống chiếm đoạt tài khoản qua email trùng và giữ tách biệt hoàn toàn đặc quyền `STAFF`/`ADMIN` (chỉ đăng nhập bằng mật khẩu cục bộ `auth_provider='LOCAL'`). Khi phát hiện email đã tồn tại trên `LOCAL` hoặc gắn với `google_sub` khác, `auth-service` trả về `409 Conflict`.
+2. **Nonce trong Google Login chống tấn công phát lại (replay) như thế nào?**
+   - `GET /api/auth/google/challenge` sinh `nonce` ngẫu nhiên và đặt cookie `HttpOnly` `pkb_g_challenge`, lưu `nonce_hash` + `browser_binding_hash` + `expires_at` vào `google_auth_nonces` (`auth_db`). `POST /api/auth/google` kiểm tra chữ ký/JWKS Google ID token trên server và tiêu thụ nonce nguyên tử (`consumed_at IS NULL`); dùng lại hoặc thiếu cookie đều bị từ chối `401`.
+3. **Tại sao `NOTIFICATION_MODE=GMAIL_SMTP` không tự động fallback sang Mailpit khi lỗi?**
+   - Hai chế độ cấu hình loại trừ lẫn nhau để tránh ảo giác gửi thành công: khi bật Gmail SMTP, hệ thống kiểm tra `STARTTLS :587`, xác thực chứng chỉ TLS và `ALLOWED_EXTERNAL_RECIPIENTS`; lỗi người nhận ngoài allowlist hoặc lỗi xác thực SMTP được ghi nhận trung thực là `FAILED` và chuyển sang DLQ.
+4. **Công suất sử dụng sân (`GET /api/bookings/admin/utilization`) xử lý `NO_SHOW`, `ADMITTED`, bảo trì trùng và mẫu số bằng 0 như thế nào?**
+   - Giờ vận hành chuẩn là `05:00–22:00` (17 khung giờ/ngày, `Asia/Ho_Chi_Minh`). Các khoảng bảo trì chồng lấp được khử trùng bằng tập `(court_id, play_date, hour)`. `PAID`, `COMPLETED`, `NO_SHOW` đều tính vào `confirmed_reserved_hours`, nhưng `no_show_hours` được tách riêng (không tính hiện diện) và `admitted_scheduled_hours` ghi rõ là giờ đặt của đơn đã `ADMITTED` (không phải thời gian chơi thực đo). Khi `usable_hours == 0`, API trả về `null` và `utilization_status = "NOT_APPLICABLE"`.
+5. **Tại sao `GET /api/payments/admin/financial-summary` tổng hợp từ `PaymentAttempt` thay vì chỉ `PaymentTransaction`?**
+   - Vì `PaymentTransaction` chỉ giữ 1 bản ghi tổng hợp và 1 mốc `paid_at` cho mỗi đơn, nên không phản ánh chính xác các lần thu từng phần (`UNDERPAID`), thu trễ (`LATE`), hoặc các đợt thanh toán nhiều ngày khác nhau. Tổng hợp theo `PaymentAttempt` (`SUCCEEDED`, `OVERPAID`, `UNDERPAID`, `DUPLICATE`, `LATE`) giữ nguyên số nguyên VND, loại trừ `FAILED` và webhook replay trùng (`Step 0`), đồng thời hỗ trợ thu ròng âm khi hoàn tiền vượt tiền thu trong kỳ.
+6. **Thuật toán gợi ý thay thế (`GET /api/bookings/recommendations`) có phải AI/ML và có giữ chỗ trước không?**
+   - Không. Đây là thuật toán xếp hạng tất định 8 tầng (tối đa 5 phương án, chỉ mang tính tham khảo `is_advisory_only=true`, không tạo khóa Redis hay `BookingSlot`). Khi người dùng chọn một gợi ý, giao diện chỉ điền vào form đặt sân và vẫn phải đi qua kiểm tra đồng thời khi bấm đặt.

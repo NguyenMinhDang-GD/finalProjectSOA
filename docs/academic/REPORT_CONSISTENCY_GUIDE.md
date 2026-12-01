@@ -19,3 +19,13 @@ Tài liệu này đảm bảo **không có sự mâu thuẫn** giữa báo cáo 
 - ❌ *"Hệ thống không có bất kỳ lỗ hổng bảo mật nào (vulnerability-free)."* -> **Sai.** `npm audit` và `pip-audit 2.10.1` vẫn ghi nhận các advisory trên `react-router-dom 6.30.6`, `pyjwt 2.10.1`, `starlette 0.41.3`, `pillow 11.0.0`.
 - ❌ *"Hệ thống sẵn sàng triển khai thương mại (production-ready)."* -> **Sai.** Đây là đồ án học thuật, chưa có TLS termination ngoài, chưa multi-node HA, và dùng thanh toán mô phỏng.
 - ❌ *"Đã kiểm thử quét mã QR thành công bằng webcam vật lý."* -> **Sai** (trừ khi chủ sở hữu tự chạy checklist và bổ sung bằng chứng). Trạng thái hiện tại: `PHYSICAL_WEBCAM = NOT_RUN — OWNER_MANUAL_VERIFICATION_REQUIRED`.
+
+
+---
+
+## Quy chuẩn Nhất quán Báo cáo v1.2 (P05)
+- **KHÔNG** viết rằng email luôn chỉ gửi cục bộ qua Mailpit — nêu rõ `MAILPIT` là mặc định, `GMAIL_SMTP` là tùy chọn có `STARTTLS` và allowlist.
+- **KHÔNG** gọi thuật toán gợi ý thay thế là AI hay Machine Learning — gọi đúng là **thuật toán xếp hạng tất định 8 tầng (deterministic heuristic)**, chỉ mang tính tham khảo (`is_advisory_only=true`).
+- **KHÔNG** mô tả `admitted_scheduled_hours` là thời gian chơi thực đo, và **KHÔNG** mô tả `net_collected_vnd` là lợi nhuận kế toán (đây là dòng tiền thu ròng **mô phỏng**).
+- **KHÔNG** đưa quá 1 Distributed ERD vào Chương 3 — chỉ dùng `ERD_CONCEPTUAL`.
+- **Giờ vận hành:** Luôn ghi thống nhất `05:00–22:00` (17 khung giờ/ngày), không ghi `05:00–23:00`.

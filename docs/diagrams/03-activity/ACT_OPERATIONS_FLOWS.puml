@@ -142,3 +142,27 @@ endif
 :Commit;
 stop
 @enduml
+
+@startuml ACT_ADMIN_ANALYTICS
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+start
+:Admin opens /admin -> Utilization & Finance tab;
+:Select date range & optional branch/location/court filters;
+fork
+  :GET /api/bookings/admin/utilization\n(require_roles("ADMIN"), <= 31 days);
+  if (Booking Service succeeds?) then (yes)
+    :Display usable/confirmed/pending/available hours,\npeak vs off-peak, & per-court breakdown\n(or NOT_APPLICABLE when usable_hours == 0);
+  else (no)
+    :Show Booking Service warning banner\nwithout hiding Financial Summary;
+  endif
+fork again
+  :GET /api/payments/admin/financial-summary\n(require_roles("ADMIN"), <= 90 days);
+  if (Payment Service succeeds?) then (yes)
+    :Display simulated Gross, Refunds, Net Cash\n(PaymentAttempt receipt ledger, integer VND)\n& unresolved reconciliation breakdown;
+  else (no)
+    :Show Payment Service warning banner\nwithout hiding Utilization Analytics;
+  endif
+end fork
+stop
+@enduml

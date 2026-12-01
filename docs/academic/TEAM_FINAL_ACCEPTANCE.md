@@ -89,3 +89,12 @@ Chờ tất cả container ở trạng thái `healthy`.
 ## 5. Giới hạn đã công bố & Cách báo cáo lỗi thực tế
 - Thanh toán, thu tiền mặt, hoàn tiền hoàn toàn mô phỏng; email chỉ vào Mailpit cục bộ; tọa độ thời tiết mang tính đại diện học thuật; chưa bật TLS ngoài.
 - Nếu phát hiện lỗi thực tế, ghi rõ: bước tái hiện, URL/endpoint, HTTP status code, log `docker compose logs <service>`, và ảnh chụp màn hình để đối chiếu trên nhánh `upgrade/soa-complete`.
+
+
+---
+
+## Cập nhật Chấp nhận Học thuật v1.2 (P04 Feature Freeze `76c1b9b`)
+- **P01 Google Identity:** Đã nghiệm thu (`test_p01_google_auth.py` PASS + kiểm thử thực tế của chủ dự án).
+- **P02 Gmail SMTP & Mailpit:** Đã nghiệm thu (`test_p02_gmail_notifications.py` `N01–N18` PASS + bằng chứng email Gmail thực tế của chủ dự án).
+- **P03 Analytics & Recommendations:** Đã nghiệm thu (`test_p03_analytics_recommendations.py` + Playwright UI desktop/mobile PASS).
+- **P04 Feature Freeze:** Toàn bộ 12 bộ kiểm thử trong `tests/` (`B01–B05`, `P01–P03`) và `npm run build` đều PASS (`test_v11_gaps.py` không tồn tại trong `tests/`; quét webcam QR vật lý vẫn là bước kiểm thử thủ công).

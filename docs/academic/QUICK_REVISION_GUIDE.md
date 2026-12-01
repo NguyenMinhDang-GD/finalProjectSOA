@@ -36,3 +36,12 @@
 - `0–20p`: Đọc `CH01`, `CH02`, `CH03`, `CH06`.
 - `20–50p`: Đọc `CH09`, `CH10`, `CH11`, `CH14`, `CH17`.
 - `50–90p`: Lướt `DEMO_SCRIPT.md` và ôn `DEFENSE_QUESTION_BANK.md`.
+
+
+---
+
+## Ôn tập nhanh v1.2 (P01–P04)
+- **Giờ vận hành chuẩn:** `05:00–22:00` (`17` khung giờ/ngày, `Asia/Ho_Chi_Minh`), đặt tối đa `1–6` giờ liên tiếp.
+- **CSDL v1.2:** Chỉ `auth_db` thay đổi ở P01 (`users.auth_provider`, `users.google_sub`, `password_hash` nullable + `google_auth_nonces`); 4 DB còn lại giữ nguyên hoàn toàn ở P02–P04.
+- **Official ERD:** Duy nhất `ERD_CONCEPTUAL` trong báo cáo (`REPORT_ERD_COUNT = 1`).
+- **Tài chính mô phỏng:** Tổng hợp mức biên lai `PaymentAttempt` trừ `RefundTransaction(SUCCEEDED)`; thu ròng mô phỏng không phải lợi nhuận kế toán.

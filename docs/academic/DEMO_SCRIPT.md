@@ -74,3 +74,13 @@
 
 ### Bước 12: Giới hạn Học thuật & Kết luận
 - **Lời dẫn:** Nhắc lại trung thực: thanh toán mô phỏng, Mailpit cục bộ, tọa độ minh họa Open-Meteo, `pip-audit`/`npm audit` advisory đóng băng học thuật, và webcam vật lý là kiểm thử thủ công.
+
+
+---
+
+## Bổ sung Kịch bản Demo v1.2 (P01–P04)
+
+1. **Google Sign-In (tùy chọn khi `ENABLE_GOOGLE_AUTH=true`):** Mở `/login`, nhấn nút Google Identity, đăng nhập tài khoản Google (chỉ tạo `CUSTOMER`), kiểm tra đặt sân bình thường.
+2. **Mailpit (mặc định) / Gmail SMTP (khi bật):** Kiểm tra email xác nhận vé QR tại `http://localhost:8025` (Mailpit) hoặc hộp thư allowlisted (nếu bật `GMAIL_SMTP`).
+3. **Gợi ý sân & khung giờ thay thế (`/book`):** Nhấn vào một khung giờ `Đã đặt` / `Giữ 15p` / `Bảo trì`, xem tối đa 5 gợi ý tất định kèm giá thực tế và lý do; nhấn **"Chọn phương án này"** để thấy form cập nhật mà chưa tạo đơn.
+4. **Phân tích công suất & tài chính mô phỏng (`/admin` -> Công suất & Tài chính):** Lọc theo ngày/chi nhánh/địa điểm/sân, xem tỷ lệ lấp đầy (có bảo trì & Peak/Off-Peak), tổng thu/hoàn tiền/thu ròng mô phỏng (VND nguyên) và phân loại đối soát tồn đọng.

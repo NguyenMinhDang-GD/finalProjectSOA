@@ -1,6 +1,6 @@
-# Sổ tay Kiến thức Toàn diện — Pickleball SOA Arena (`upgrade/soa-complete`)
+# Sổ tay Kiến thức Toàn diện — Pickleball SOA Arena (`upgrade/soa-v1.2`)
 
-Tài liệu học thuật tiếng Việt (giữ nguyên thuật ngữ kỹ thuật tiếng Anh) được biên soạn trực tiếp từ mã nguồn thực tế tại nhánh `upgrade/soa-complete` (`soa-b05-checkpoint` / `b1522c45cbf6bc6419ed94b2710afff3d5c3af7e`), giúp sinh viên hiểu sâu, trình bày và bảo vệ đồ án môn **Kiến trúc Hướng dịch vụ (SOA)**.
+Tài liệu học thuật tiếng Việt (giữ nguyên thuật ngữ kỹ thuật tiếng Anh) được đồng bộ với mã nguồn thực tế tại nhánh `upgrade/soa-v1.2` (Technical Freeze `76c1b9b980d2c6cbacd6a7e06bd2312b8741eaea`; bảo tồn v1.1 tại `soa-final-academic-v1.1`), giúp sinh viên hiểu sâu, trình bày và bảo vệ đồ án môn **Kiến trúc Hướng dịch vụ (SOA)**.
 
 ## Mục lục 23 Chương
 
@@ -36,3 +36,4 @@ Tài liệu học thuật tiếng Việt (giữ nguyên thuật ngữ kỹ thu�
 - [MANUAL_QR_ACCEPTANCE.md](MANUAL_QR_ACCEPTANCE.md) — Checklist kiểm thử webcam vật lý tại `/staff/scanner`
 - [QUICK_REVISION_GUIDE.md](QUICK_REVISION_GUIDE.md) — Tóm tắt ôn tập nhanh trước giờ bảo vệ
 - [REPORT_CONSISTENCY_GUIDE.md](REPORT_CONSISTENCY_GUIDE.md) — Quy chuẩn thuật ngữ & chống viết sai sự thật trong báo cáo
+- [REPORT_PREPARATION_GUIDE_V1.2.md](REPORT_PREPARATION_GUIDE_V1.2.md) — Hướng dẫn chuẩn bị báo cáo 9 chương (v1.2) & ma trận truy xuất yêu cầu

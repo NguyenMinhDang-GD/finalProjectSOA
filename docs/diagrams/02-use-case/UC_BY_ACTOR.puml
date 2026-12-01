@@ -1,49 +1,64 @@
-' Target branch: upgrade/soa-complete | Baseline commit: 666962975c28f92d1f3837c52a6f74a724d0f88c
-' Includes uncommitted B04 changes: Yes | Phase: B00-B04 | Revision: v1.0-b04-draft
+' Source of Truth: P05 v1.2 (baseline 76c1b9b980d2c6cbacd6a7e06bd2312b8741eaea)
 ' Sources: frontend/src/App.tsx, services/*/app/routers/*.py
 @startuml UC_GUEST_AND_CUSTOMER
-title Use Case Diagram — Guest & Customer
 left to right direction
+skinparam backgroundColor #FFFFFF
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 8
 
 actor "Guest" as Guest
-actor "Customer (CUSTOMER)" as Customer
+actor "Customer\n(CUSTOMER)" as Customer
 Guest <|-- Customer
 
 rectangle "Public & Customer Flows" {
   usecase "Browse Courts & Availability\n(GET /api/courts/availability)" as UC1
-  usecase "Register / Login\n(POST /api/auth/register, /login)" as UC2
+  usecase "Register / Login (Local)\n(POST /api/auth/register, /login)" as UC2
+  usecase "Sign In / Sign Up with Google OIDC\n(GET /google/config, /challenge;\nPOST /api/auth/google)" as UC2B
   usecase "Create Booking\n(POST /api/bookings)" as UC3
+  usecase "View Alternative Recommendations\n(GET /api/bookings/recommendations)" as UC10
+  usecase "View Weather Advisory\n(GET /api/bookings/courts/{id}/weather)" as UC9
   usecase "Lookup Booking & QR\n(GET /api/bookings/lookup/{code},\n/api/checkin/ticket/{code})" as UC4
   usecase "Create Payment & Demo Checkout\n(POST /api/payments/create,\n/demo-checkout, /retry)" as UC5
   usecase "Quote & Reschedule Booking\n(POST /api/bookings/{code}/reschedule*)" as UC6
   usecase "Quote & Cancel Booking\n(GET /cancellation-quote, POST /cancel)" as UC7
   usecase "View My Bookings\n(GET /api/bookings/my)" as UC8
-  usecase "View Weather Advisory\n(GET /api/bookings/courts/{id}/weather)" as UC9
 }
+
+actor "Google Identity\n(OIDC)" as GoogleExt <<external>>
+actor "Open-Meteo\nWeather API" as WeatherExt <<external>>
 
 Guest --> UC1
 Guest --> UC2
+Guest --> UC2B
 Guest --> UC3
 Guest --> UC4
 Guest --> UC5
 Guest --> UC6
 Guest --> UC7
-Guest --> UC9
 Customer --> UC8
+
+UC2B -- GoogleExt
+UC9 -- WeatherExt
 
 UC3 ..> UC1 : <<include>>
 UC6 ..> UC1 : <<include>>
-UC9 ..> UC3 : <<extend>>
-UC9 ..> UC6 : <<extend>>
+UC10 ..> UC3 : <<extend>>\n(slot unavailable)
+UC9 ..> UC3 : <<extend>>\n(advisory)
+UC9 ..> UC6 : <<extend>>\n(advisory)
 @enduml
 
 @startuml UC_STAFF
-title Use Case Diagram — Staff Operations (STAFF)
 left to right direction
+skinparam backgroundColor #FFFFFF
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 8
 
 actor "Staff (STAFF)" as Staff
 
 rectangle "Staff Desk (/staff/scanner)" {
+  usecase "Login (Local Password)\n(POST /api/auth/login)" as S0
   usecase "Scan QR & Admit Check-in\n(POST /api/checkin/scan)" as S1
   usecase "View Check-in & Booking Lists\n(GET /api/checkin/logs, /api/bookings/admin/list)" as S2
   usecase "Create Walk-in Booking\n(POST /api/bookings/staff/walk-in)" as S3
@@ -53,6 +68,7 @@ rectangle "Staff Desk (/staff/scanner)" {
   usecase "View Court Maintenance\n(GET /api/bookings/maintenance)" as S7
 }
 
+Staff --> S0
 Staff --> S1
 Staff --> S2
 Staff --> S3
@@ -60,26 +76,33 @@ Staff --> S4
 Staff --> S5
 Staff --> S6
 Staff --> S7
-S3 ..> S4 : <<extend>>
+S4 ..> S3 : <<extend>>\n(counter payment)
 @enduml
 
 @startuml UC_ADMIN
-title Use Case Diagram — Admin Governance (ADMIN)
 left to right direction
+skinparam backgroundColor #FFFFFF
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 8
 
 actor "Admin (ADMIN)" as Admin
 
 rectangle "Admin Dashboard (/admin)" {
+  usecase "Login (Local Password)\n(POST /api/auth/login)" as A0
   usecase "Manage Branches, Locations & Courts\n(/api/branches, /api/locations, /api/courts)" as A1
   usecase "Update Pricing Rules\n(PUT /api/pricing-rules/{id})" as A2
   usecase "Manage Users\n(GET/POST /api/auth/users)" as A3
   usecase "Schedule & Cancel Maintenance\n(POST /api/bookings/admin/maintenance*)" as A4
   usecase "Force Cancel & Revoke Guest Token\n(POST /api/bookings/admin/{code}/cancel,\n/revoke-guest-token)" as A5
-  usecase "Approve / Reject / Execute Refunds\n(/api/payments/admin/refunds*)" as A6
+  usecase "Approve / Reject / Execute Simulated Refunds\n(/api/payments/admin/refunds*)" as A6
   usecase "Resolve Reconciliation Cases\n(POST /api/payments/admin/reconciliation/{id})" as A7
+  usecase "View Court Utilization Analytics\n(GET /api/bookings/admin/utilization)" as A9
+  usecase "View Simulated Financial Summary\n(GET /api/payments/admin/financial-summary)" as A10
   usecase "Inspect Financial, Operational & Email Logs\n(/audit-logs, /operational-audit, /logs)" as A8
 }
 
+Admin --> A0
 Admin --> A1
 Admin --> A2
 Admin --> A3
@@ -87,5 +110,7 @@ Admin --> A4
 Admin --> A5
 Admin --> A6
 Admin --> A7
+Admin --> A9
+Admin --> A10
 Admin --> A8
 @enduml

@@ -16,7 +16,7 @@ if (Action?) then (Register)
   endif
 else (Login)
   :Submit email, password;
-  if (User exists and password valid?) then (no)
+  if (User exists, auth_provider == LOCAL,\nand password valid?) then (no)
     :Return 401 Unauthorized;
     stop
   elseif (User is_active == false?) then (yes)
@@ -211,5 +211,61 @@ else (no)
 endif
 :Render WeatherAdvisoryCard;
 :Booking & Reschedule CTA remain enabled (never blocked);
+stop
+@enduml
+
+@startuml ACT_GOOGLE_AUTH
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+start
+:Load GET /api/auth/google/config;
+if (ENABLE_GOOGLE_AUTH == true?) then (no)
+  :Hide Google button;
+  stop
+endif
+:Request GET /api/auth/google/challenge\n(sets HttpOnly pkb_g_challenge cookie + nonce);
+:User completes Google Identity Services (GIS)\nand obtains Google ID token;
+:POST /api/auth/google (credential + cookie);
+if (Cookie present and Google ID token\nvalid with email_verified == true?) then (no)
+  :Return 401 / 403 / 503;
+  stop
+endif
+:Atomically consume GoogleAuthNonce\n(nonce_hash + browser_binding_hash + unexpired);
+if (Nonce valid & unused?) then (no)
+  :Return 401 Nonce Replay / Expired;
+  stop
+endif
+if (User found by google_sub?) then (yes)
+  if (is_active == false?) then (yes)
+    :Return 403 Account Disabled;
+    stop
+  endif
+else (no)
+  if (Email exists on LOCAL or other google_sub?) then (yes)
+    :Return 409 Email Collision (no auto-link);
+    stop
+  endif
+  :Create User (auth_provider=GOOGLE,\npassword_hash=NULL, role=CUSTOMER);
+endif
+:Issue Application JWT access_token;
+stop
+@enduml
+
+@startuml ACT_BOOKING_RECOMMENDATIONS
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+start
+:Customer clicks unavailable slot\n(or POST /api/bookings returns 409 Conflict);
+:GET /api/bookings/recommendations\n(court_id, play_date, start_hour, end_hour);
+:Validate operating hours (05:00-22:00)\nand duration (1-6 hours);
+:Search active courts & slots on [play_date, play_date + 1]\nexcluding BOOKED, LOCKED, MAINTENANCE, and past slots;
+:Apply deterministic 8-tier ranking\n(same location -> same branch -> same court nearby -> ...)\nand compute actual PricingRule totals;
+if (Available alternatives found?) then (yes)
+  :Return up to 5 advisory alternatives\n(is_advisory_only=true, no slot lock created);
+  :Customer clicks "Select this option"\nto populate booking form (no auto-booking);
+  :Customer submits POST /api/bookings\n(passes Redis + PostgreSQL concurrency validation);
+else (no)
+  :Display empty recommendation state\nwithout fabricating alternatives;
+endif
 stop
 @enduml

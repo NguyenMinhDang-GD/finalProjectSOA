@@ -30,7 +30,7 @@ opt Admin approves & executes simulated refund
   Actor -> PAY : POST /api/payments/admin/refunds/{id}/execute
   PAY -> PDB : Simulated refund execution -> SUCCEEDED, update PaymentTransaction.refunded_amount, Outbox(refund.succeeded); COMMIT
   PAY -> RMQ : Outbox Dispatcher publishes refund.succeeded
-  RMQ -> NOTIF : Deliver refund.succeeded -> NotificationLog
+  RMQ -> NOTIF : Deliver refund.succeeded -> SMTP (MAILPIT/GMAIL_SMTP) & NotificationLog + InboxEvent
 end
 @enduml
 

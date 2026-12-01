@@ -10,7 +10,7 @@ database "auth_db" as DB
 
 Client -> GW : POST /api/auth/register or /login
 GW -> AUTH : Forward request (rate-limited auth_limit)
-AUTH -> DB : Query / Insert User (bcrypt hash check)
+AUTH -> DB : Query / Insert User (auth_provider=LOCAL, bcrypt hash)
 DB --> AUTH : User row (is_active check)
 AUTH --> GW : 200/201 AuthTokenResponse (JWT + User)
 GW --> Client : JSON response
@@ -75,7 +75,7 @@ QR -> QDB : BEGIN; InboxEvent dedup; Insert CheckinTicket (VALID, rev=1), Outbox
 QR -> RMQ : Outbox Dispatcher publishes ticket.issued
 
 RMQ -> NOTIF : Deliver ticket.issued
-NOTIF -> NOTIF : Send SMTP email (Mailpit) & insert NotificationLog
+NOTIF -> NOTIF : InboxEvent dedup; send SMTP (MAILPIT or allowlisted GMAIL_SMTP) & NotificationLog
 @enduml
 
 @startuml SEQ_QR_CHECKIN
@@ -100,4 +100,35 @@ else Valid & within window
   QR -> QDB : Update CheckinTicket status=CHECKED_IN; COMMIT
   QR --> Staff : 200 ScanQRResponse (valid=true)
 end
+@enduml
+
+@startuml SEQ_GOOGLE_AUTH
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+actor "Guest / Customer" as Client
+participant "web-frontend\n(GIS SDK)" as FE
+participant "api-gateway\n(Nginx)" as GW
+participant "auth-service" as AUTH
+database "auth_db" as DB
+participant "Google Identity\n(accounts.google.com)" as GOOGLE
+
+Client -> FE : Opens /login or /register
+FE -> GW : GET /api/auth/google/config
+GW -> AUTH : Forward
+AUTH --> FE : { enabled: true, client_id }
+FE -> GW : GET /api/auth/google/challenge
+GW -> AUTH : Forward (rate-limited auth_limit)
+AUTH -> DB : INSERT GoogleAuthNonce (nonce_hash, browser_binding_hash, expires_at)
+AUTH --> FE : { nonce } + Set-Cookie: pkb_g_challenge (HttpOnly)
+
+Client <-> GOOGLE : GIS Sign-In with nonce -> Google ID Token (credential)
+FE -> GW : POST /api/auth/google (credential + Cookie: pkb_g_challenge)
+GW -> AUTH : Forward (rate-limited auth_limit)
+AUTH -> GOOGLE : Verify OIDC ID Token signature / JWKS (HTTPS, bounded timeout)
+GOOGLE --> AUTH : Verified claims (sub, email, email_verified, nonce)
+AUTH -> DB : BEGIN; Atomically consume GoogleAuthNonce (consumed_at IS NULL)
+AUTH -> DB : Lookup by google_sub (or create User auth_provider=GOOGLE, role=CUSTOMER); COMMIT
+AUTH --> GW : 200 AuthTokenResponse (Application JWT)
+GW --> FE : Application session established
 @enduml

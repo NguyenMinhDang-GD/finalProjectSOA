@@ -28,7 +28,7 @@ CBS --> Actor : 200 BookingResponse (new_revision)
 CBS -> RMQ : Outbox Dispatcher publishes booking.rescheduled
 RMQ -> PAY : Deliver booking.rescheduled -> Inbox dedup & monotonic sync_payment_revision
 RMQ -> QR : Deliver booking.rescheduled -> Inbox dedup; update rev & sign new QR (r{rev})
-RMQ -> NOTIF : Deliver booking.rescheduled -> send reschedule email
+RMQ -> NOTIF : Deliver booking.rescheduled -> SMTP (MAILPIT/GMAIL_SMTP) & NotificationLog
 @enduml
 
 @startuml SEQ_WALKIN_CASH
@@ -85,12 +85,12 @@ alt No-Show Path
   CBS -> BDB : BEGIN; SELECT BookingOrder FOR UPDATE (guard admission != ADMITTED & after grace)
   CBS -> BDB : Set status=NO_SHOW, OperationalAuditLog(BOOKING_NO_SHOW), Outbox(booking.no_show); COMMIT
   CBS -> RMQ : Outbox publishes booking.no_show
-  RMQ -> NOTIF : Send No-Show email & insert NotificationLog
+  RMQ -> NOTIF : Send No-Show email (MAILPIT/GMAIL_SMTP) & insert NotificationLog
 else Completion Path
   Staff -> CBS : POST /api/bookings/staff/{code}/complete
   CBS -> BDB : BEGIN; SELECT BookingOrder FOR UPDATE (guard PAID & ADMITTED & end_time/early_completion)
   CBS -> BDB : Set status=COMPLETED, OperationalAuditLog(BOOKING_COMPLETED), Outbox(booking.completed); COMMIT
   CBS -> RMQ : Outbox publishes booking.completed
-  RMQ -> NOTIF : Send Completion email & insert NotificationLog
+  RMQ -> NOTIF : Send Completion email (MAILPIT/GMAIL_SMTP) & insert NotificationLog
 end
 @enduml

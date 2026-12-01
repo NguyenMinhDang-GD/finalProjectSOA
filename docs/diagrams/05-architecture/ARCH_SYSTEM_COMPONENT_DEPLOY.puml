@@ -1,87 +1,104 @@
-' Target branch: upgrade/soa-complete | Baseline commit: 666962975c28f92d1f3837c52a6f74a724d0f88c
-' Includes uncommitted B04 changes: Yes | Phase: B00-B04 | Revision: v1.0-b04-draft
-' Sources: docker-compose.yml, docker-compose.prod.yml, infra/gateway/nginx.conf, services/court-booking-service/app/providers/open_meteo.py
+' Source of Truth: P05 v1.2 (baseline 76c1b9b980d2c6cbacd6a7e06bd2312b8741eaea)
+' Sources: docker-compose.yml, docker-compose.prod.yml, infra/gateway/nginx.conf
 @startuml ARCH_SYSTEM_CONTEXT
-title System Context Diagram — Pickleball SOA Arena (Version B + B04)
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
 actor "Guest / Customer" as Customer
 actor "Staff" as Staff
 actor "Admin" as Admin
 
 rectangle "Pickleball SOA Arena" as System {
-  usecase "Court Booking, Rescheduling,\nSimulated Payment, QR Check-in,\nWalk-in, Maintenance & Weather Advisory" as Core
+  usecase "Court Booking (05:00-22:00), Recommendations,\nRescheduling, Simulated Payment, QR Check-in,\nUtilization & Simulated Financial Analytics" as Core
 }
 
+rectangle "Google Identity Services\n(accounts.google.com, Optional OIDC)" as GoogleOIDC
 rectangle "Open-Meteo Weather API\n(External HTTPS, No API Key)" as OpenMeteo
 rectangle "VietQR Quick Link\n(img.vietqr.io, Optional Display-Only)" as VietQR
-rectangle "Mailpit (Dev/Test SMTP)" as Mailpit
+rectangle "Mailpit\n(Default Local SMTP :1025)" as Mailpit
+rectangle "Gmail SMTP\n(smtp.gmail.com:587 STARTTLS,\nOptional Allowlisted)" as GmailSMTP
 rectangle "Prometheus & Grafana\n(Observability)" as Obs
 
-Customer --> System : HTTPS/HTTP via Nginx Gateway
+Customer --> System : HTTP/HTTPS via Nginx Gateway
 Staff --> System : Desk Operations & QR Scan
-Admin --> System : Governance, Maintenance & Refunds
+Admin --> System : Governance, Analytics & Refunds
+Customer ..> GoogleOIDC : Optional Google Sign-In\n(GIS ID Token)
+System ..> GoogleOIDC : Server-side ID Token\nVerification (HTTPS)
 System --> OpenMeteo : HTTPS GET /v1/forecast\n(Advisory only, non-blocking)
 Customer ..> VietQR : Optional HTTPS compact2.png\n(QR image only, offline fallback)
-System --> Mailpit : SMTP lifecycle emails
-Obs --> System : Scrapes /metrics endpoints
+System --> Mailpit : SMTP (NOTIFICATION_MODE=MAILPIT)
+System ..> GmailSMTP : STARTTLS :587\n(Optional, allowlisted recipients)
+Obs --> System : Scrapes /metrics (HTTP)
 @enduml
 
 @startuml ARCH_COMPONENT
-title Component Diagram — Pickleball SOA Arena
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
 package "Edge" {
   [api-gateway (Nginx)] as GW
   [web-frontend (React + Vite)] as FE
 }
 
-package "Microservices" {
+package "Microservices (FastAPI)" {
   [auth-service :8001] as AUTH
-  [court-booking-service :8002] as CBS
-  [payment-service :8003] as PAY
+  [court-booking-service :8002\n(Booking, Weather, Utilization, Recommendations)] as CBS
+  [payment-service :8003\n(Simulated Payments, Refunds, Financial Summary)] as PAY
   [checkin-qr-service :8004] as QR
   [notification-service :8005] as NOTIF
 }
 
-package "Infrastructure & Data" {
-  database "PostgreSQL 16\n(auth_db, booking_db,\npayment_db, checkin_db,\nnotification_db)" as PG
+package "Infrastructure & Data (Docker Compose)" {
+  database "PostgreSQL 16 (Single Instance)\n(auth_db, booking_db, payment_db,\ncheckin_db, notification_db)" as PG
   [Redis 7 (Slot Locks + Weather Cache)] as RD
-  [RabbitMQ 3.13\n(pickleball.events + DLQ)] as RMQ
-  [Mailpit SMTP] as SMTP
+  [RabbitMQ 3.13\n(pickleball.events + retry + DLQ)] as RMQ
+  [Mailpit SMTP (:1025)] as SMTP
 }
 
 package "External Services" {
+  [Google Identity / OIDC\n(accounts.google.com, Optional)] as G_OIDC
+  [Gmail SMTP\n(smtp.gmail.com:587 STARTTLS, Optional)] as GMAIL
   [Open-Meteo HTTPS API\n(api.open-meteo.com/v1/forecast)] as OM
   [VietQR Quick Link\n(img.vietqr.io compact2.png, Optional)] as VQR
 }
 
-GW --> FE : Static SPA
+GW --> FE : Static SPA (HTTP)
+FE ..> G_OIDC : GIS SDK Sign-In (nonce)
 FE ..> VQR : Optional compact2.png\n(ENABLE_VIETQR_DEMO_IMAGE=true)
-GW --> AUTH : /api/auth/*
-GW --> CBS : /api/branches, /locations,\n/courts, /pricing-rules, /bookings
-GW --> PAY : /api/payments/*
-GW --> QR : /api/checkin/*
-GW --> NOTIF : /api/notifications/*
+GW --> AUTH : HTTP /api/auth/* (incl. /google*)
+GW --> CBS : HTTP /api/branches, /locations,\n/courts, /pricing-rules, /bookings/*
+GW --> PAY : HTTP /api/payments/*
+GW --> QR : HTTP /api/checkin/*
+GW --> NOTIF : HTTP /api/notifications/*
 
-CBS --> AUTH : /internal/users/{id}/status
-PAY --> CBS : /internal/{code}/authorize, /bookings/internal/{code}
-QR --> CBS : /internal/{code}/claim-checkin, /authorize
-CBS --> PAY : /internal/{code}/sync-revision
+CBS --> AUTH : HTTP /internal/users/{id}/status
+PAY --> CBS : HTTP /internal/{code}/authorize, /bookings/internal/{code}
+QR --> CBS : HTTP /internal/{code}/claim-checkin, /authorize
+CBS --> PAY : HTTP /internal/{code}/sync-revision
 
-AUTH --> PG
-CBS --> PG
-PAY --> PG
-QR --> PG
-NOTIF --> PG
+AUTH --> PG : SQL (auth_db)
+CBS --> PG : SQL (booking_db)
+PAY --> PG : SQL (payment_db)
+QR --> PG : SQL (checkin_db)
+NOTIF --> PG : SQL (notification_db)
 
-CBS --> RD
-CBS --> OM : HTTPS GET /v1/forecast\n(Advisory only, no API key)
-CBS <--> RMQ : Outbox / Consumers
-PAY <--> RMQ : Outbox / Consumers
-QR <--> RMQ : Outbox / Consumers
-NOTIF <-- RMQ : Consumers
-NOTIF --> SMTP : SMTP :1025
+CBS --> RD : Redis Protocol
+AUTH ..> G_OIDC : HTTPS ID Token Verify
+CBS --> OM : HTTPS GET /v1/forecast
+CBS <--> RMQ : AMQP Outbox / Consumers
+PAY <--> RMQ : AMQP Outbox / Consumers
+QR <--> RMQ : AMQP Outbox / Consumers
+NOTIF <-- RMQ : AMQP Consumers
+NOTIF --> SMTP : SMTP :1025 (MAILPIT)
+NOTIF ..> GMAIL : SMTP STARTTLS :587 (GMAIL_SMTP)
 @enduml
 
 @startuml ARCH_DEPLOYMENT
-title Deployment Diagram — Development vs Production-Like Profiles
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
 
 node "Development Profile (docker-compose.yml, pkb-net)" {
   node "Host Ports Exposed" {
@@ -100,14 +117,17 @@ node "Production-Like Isolated Profile (docker-compose.prod.yml, pkb-internal)" 
   node "Internal-Only Network (pkb-internal)" {
     artifact "web-frontend (VITE_ENABLE_DEMO_CONTROLS=false)" as PROD_FE
     artifact "auth / booking / payment / checkin / notification\n(APP_ENV=production, Swagger disabled)" as PROD_SVC
-    artifact "postgres / redis (AOF) / rabbitmq / mailpit" as PROD_INFRA
+    artifact "postgres (5 DBs) / redis (AOF) / rabbitmq / mailpit" as PROD_INFRA
   }
   PROD_GW --> PROD_FE
   PROD_GW --> PROD_SVC
   PROD_SVC --> PROD_INFRA
 }
 
-node "External Public Internet (Not in Docker)" {
+node "External Public Internet (Optional / Advisory)" {
+  artifact "Google Identity / OIDC\n(https://accounts.google.com)" as EXT_G
+  artifact "Gmail SMTP\n(smtp.gmail.com:587 STARTTLS)" as EXT_GMAIL
   artifact "Open-Meteo API\n(https://api.open-meteo.com/v1/forecast)" as EXT_OM
+  artifact "VietQR Quick Link\n(https://img.vietqr.io)" as EXT_VQR
 }
 @enduml
