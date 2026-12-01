@@ -10,6 +10,7 @@ import {
   QrCode,
   RefreshCw,
   ShieldAlert,
+  Upload,
   UserCheck,
   UserX,
   Wrench,
@@ -49,7 +50,10 @@ export const StaffScannerPage: React.FC = () => {
     ticket?: CheckinTicket | null;
   } | null>(null);
   const [logs, setLogs] = useState<CheckinTicket[]>([]);
+  const [cameras, setCameras] = useState<Array<{ id: string; label: string }>>([]);
+  const [selectedCameraId, setSelectedCameraId] = useState<string>('');
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const busyRef = useRef(false);
 
   const [bookings, setBookings] = useState<BookingOrder[]>([]);
@@ -122,72 +126,180 @@ export const StaffScannerPage: React.FC = () => {
     }
   }, []);
 
+  const stopCamera = useCallback(async () => {
+    const instance = scannerRef.current;
+    scannerRef.current = null;
+    if (instance) {
+      try {
+        if (instance.isScanning) {
+          await instance.stop();
+        }
+      } catch {
+        // ignore stop race
+      }
+      try {
+        instance.clear();
+      } catch {
+        // ignore clear race
+      }
+    }
+    setCameraActive(false);
+  }, []);
+
   useEffect(() => {
     loadLogs();
     loadOperations();
     loadAvailability(walkInDate);
     loadMaintenance(maintenanceDate);
     return () => {
-      if (scannerRef.current && scannerRef.current.isScanning) {
-        scannerRef.current.stop().catch(() => undefined);
-      }
+      stopCamera().catch(() => undefined);
     };
-  }, [loadLogs, loadOperations, loadAvailability, loadMaintenance, walkInDate, maintenanceDate]);
+  }, [loadLogs, loadOperations, loadAvailability, loadMaintenance, walkInDate, maintenanceDate, stopCamera]);
 
-  const submitScan = async (qrData: string) => {
-    if (!qrData.trim() || busyRef.current) return;
-    busyRef.current = true;
-    setSubmitting(true);
-    try {
-      const res = await apiRequest<ScanQRResponse>('/api/checkin/scan', {
-        method: 'POST',
-        body: JSON.stringify({ qr_data: qrData.trim(), bypass_time_check: bypassTimeCheck }),
-      });
-      setScanResult({ ok: true, message: res.message, ticket: res.ticket });
-      loadLogs();
-    } catch (err) {
+  useEffect(() => {
+    if (activeTab !== 'scanner' && cameraActive) {
+      stopCamera().catch(() => undefined);
+    }
+  }, [activeTab, cameraActive, stopCamera]);
+
+  const submitScan = useCallback(
+    async (qrData: string) => {
+      if (!qrData.trim() || busyRef.current) return;
+      busyRef.current = true;
+      setSubmitting(true);
+      try {
+        const res = await apiRequest<ScanQRResponse>('/api/checkin/scan', {
+          method: 'POST',
+          body: JSON.stringify({ qr_data: qrData.trim(), bypass_time_check: bypassTimeCheck }),
+        });
+        setScanResult({ ok: true, message: res.message, ticket: res.ticket });
+        loadLogs();
+        loadOperations();
+      } catch (err) {
+        setScanResult({
+          ok: false,
+          message: err instanceof Error ? err.message : 'Check-in thất bại',
+          ticket: null,
+        });
+      } finally {
+        setSubmitting(false);
+        window.setTimeout(() => {
+          busyRef.current = false;
+        }, 1500);
+      }
+    },
+    [bypassTimeCheck, loadLogs, loadOperations]
+  );
+
+  const submitScanRef = useRef(submitScan);
+  useEffect(() => {
+    submitScanRef.current = submitScan;
+  }, [submitScan]);
+
+  const startScannerWithCamera = async (preferredDeviceId?: string) => {
+    await stopCamera();
+
+    if (!window.isSecureContext) {
       setScanResult({
         ok: false,
-        message: err instanceof Error ? err.message : 'Check-in thất bại',
-        ticket: null,
+        message:
+          'Trình duyệt chặn Camera trên kết nối HTTP mạng LAN. Vui lòng mở qua http://localhost:8080, link HTTPS ngrok, hoặc bấm "Tải ảnh QR" để quét từ file ảnh.',
       });
-    } finally {
-      setSubmitting(false);
-      window.setTimeout(() => {
-        busyRef.current = false;
-      }, 1500);
+      return;
+    }
+
+    const qrScanner = new Html5Qrcode('qr-reader-region');
+    scannerRef.current = qrScanner;
+
+    const onDecode = (decodedText: string) => {
+      setManualInput(decodedText);
+      submitScanRef.current(decodedText);
+    };
+    const scanConfig = { fps: 10, qrbox: { width: 220, height: 220 } };
+
+    try {
+      let deviceOrConfig: string | MediaTrackConstraints = { facingMode: 'environment' };
+      try {
+        const devices = await Html5Qrcode.getCameras();
+        if (devices && devices.length > 0) {
+          setCameras(
+            devices.map((d, idx) => ({
+              id: d.id,
+              label: d.label || `Camera ${idx + 1}`,
+            }))
+          );
+          const chosen =
+            (preferredDeviceId && devices.find((d) => d.id === preferredDeviceId)?.id) ||
+            (selectedCameraId && devices.find((d) => d.id === selectedCameraId)?.id) ||
+            devices.find((d) => /back|rear|environment|sau/i.test(d.label))?.id ||
+            devices[0].id;
+          setSelectedCameraId(chosen);
+          deviceOrConfig = chosen;
+        }
+      } catch {
+        // Fallback to facingMode constraints below
+      }
+
+      try {
+        await qrScanner.start(deviceOrConfig, scanConfig, onDecode, () => undefined);
+      } catch {
+        // Fallback for laptops/PCs with front webcam only
+        await qrScanner.start({ facingMode: 'user' }, scanConfig, onDecode, () => undefined);
+      }
+      setCameraActive(true);
+    } catch (err) {
+      await stopCamera();
+      const errStr = err instanceof Error ? `${err.name}: ${err.message}` : String(err || '');
+      let hint =
+        'Không mở được Camera. Bạn hãy kiểm tra quyền truy cập Camera trên trình duyệt, hoặc bấm "Tải ảnh QR" để quét trực tiếp file ảnh vé.';
+      if (/NotAllowedError|Permission/i.test(errStr)) {
+        hint =
+          'Trình duyệt đã từ chối quyền Camera. Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ → Cho phép Camera rồi thử lại (hoặc dùng nút "Tải ảnh QR").';
+      } else if (/NotFoundError|DevicesNotFound/i.test(errStr)) {
+        hint =
+          'Không tìm thấy thiết bị Camera trên máy này. Bạn có thể bấm nút "Tải ảnh QR" để chọn ảnh vé QR từ máy hoặc dán chuỗi QR ở cột bên phải.';
+      }
+      setScanResult({ ok: false, message: hint });
     }
   };
 
   const toggleCamera = async () => {
     if (cameraActive) {
-      if (scannerRef.current) {
-        await scannerRef.current.stop().catch(() => undefined);
-        scannerRef.current.clear();
-      }
-      setCameraActive(false);
+      await stopCamera();
       return;
     }
+    await startScannerWithCamera();
+  };
 
+  const handleCameraChange = async (newCameraId: string) => {
+    setSelectedCameraId(newCameraId);
+    if (cameraActive) {
+      await startScannerWithCamera(newCameraId);
+    }
+  };
+
+  const handleScanImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const fileScanner = new Html5Qrcode('qr-file-reader-hidden');
     try {
-      const qrScanner = new Html5Qrcode('qr-reader-region');
-      scannerRef.current = qrScanner;
-      await qrScanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 240, height: 240 } },
-        (decodedText) => {
-          setManualInput(decodedText);
-          submitScan(decodedText);
-        },
-        () => undefined
-      );
-      setCameraActive(true);
+      const decodedText = await fileScanner.scanFile(file, false);
+      setManualInput(decodedText);
+      await submitScanRef.current(decodedText);
     } catch {
       setScanResult({
         ok: false,
-        message:
-          'Không mở được Camera (trên thiết bị di động cần cấp quyền Camera và truy cập qua HTTPS hoặc localhost). Bạn có thể dán chuỗi QR hoặc mã đơn ở ô bên cạnh.',
+        message: 'Không đọc được mã QR từ ảnh đã chọn. Hãy chọn đúng ảnh vé QR rõ nét hoặc dán mã vé trực tiếp.',
+        ticket: null,
       });
+    } finally {
+      try {
+        fileScanner.clear();
+      } catch {
+        // ignore
+      }
     }
   };
 
@@ -325,37 +437,77 @@ export const StaffScannerPage: React.FC = () => {
       {/* Touch-friendly Scanner + Manual Fallback */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <section className="bg-white rounded-2xl border border-[#CFCFC4] p-5 shadow-sm flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <QrCode className="w-4 h-4 text-court" aria-hidden="true" />
-              <h2 className="font-display font-bold text-charcoal">1. Quét bằng Camera</h2>
+              <h2 className="font-display font-bold text-charcoal">1. Quét bằng Camera / Ảnh QR</h2>
             </div>
-            <Button
-              type="button"
-              variant={cameraActive ? 'danger' : 'primary'}
-              size="md"
-              onClick={toggleCamera}
-              className="min-h-[44px]"
-            >
-              {cameraActive ? (
-                <>
-                  <CameraOff className="w-4 h-4" aria-hidden="true" />
-                  <span>Tắt Camera</span>
-                </>
-              ) : (
-                <>
-                  <Camera className="w-4 h-4" aria-hidden="true" />
-                  <span>Mở Camera quét QR</span>
-                </>
-              )}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleScanImageFile}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                onClick={() => fileInputRef.current?.click()}
+                className="min-h-[44px]"
+              >
+                <Upload className="w-4 h-4" aria-hidden="true" />
+                <span>Tải ảnh QR</span>
+              </Button>
+              <Button
+                type="button"
+                variant={cameraActive ? 'danger' : 'primary'}
+                size="md"
+                onClick={toggleCamera}
+                className="min-h-[44px]"
+              >
+                {cameraActive ? (
+                  <>
+                    <CameraOff className="w-4 h-4" aria-hidden="true" />
+                    <span>Tắt Camera</span>
+                  </>
+                ) : (
+                  <>
+                    <Camera className="w-4 h-4" aria-hidden="true" />
+                    <span>Mở Camera</span>
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
-          <div
-            id="qr-reader-region"
-            className="w-full min-h-[260px] bg-court-deep rounded-xl overflow-hidden flex items-center justify-center text-[#B7C9BE] text-xs px-4 text-center border border-[#23483D]"
-          >
-            {!cameraActive &&
-              'Bấm "Mở Camera quét QR" để bắt đầu quét vé từ điện thoại khách hàng'}
+
+          {cameras.length > 1 && (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-semibold text-court-muted shrink-0">Thiết bị Camera:</span>
+              <select
+                value={selectedCameraId}
+                onChange={(e) => handleCameraChange(e.target.value)}
+                className="flex-1 rounded-lg border border-[#CFCFC4] px-2.5 py-1.5 text-xs bg-white text-charcoal"
+              >
+                {cameras.map((cam) => (
+                  <option key={cam.id} value={cam.id}>
+                    {cam.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div id="qr-file-reader-hidden" className="hidden" />
+
+          <div className="relative w-full min-h-[260px] bg-court-deep rounded-xl overflow-hidden border border-[#23483D]">
+            <div id="qr-reader-region" className="w-full h-full" />
+            {!cameraActive && (
+              <div className="absolute inset-0 flex items-center justify-center text-[#B7C9BE] text-xs px-4 text-center pointer-events-none">
+                Bấm "Mở Camera" để quét trực tiếp qua webcam/điện thoại, hoặc bấm "Tải ảnh QR" để chọn file ảnh vé QR từ máy
+              </div>
+            )}
           </div>
         </section>
 
