@@ -389,7 +389,8 @@ export const CheckoutPage: React.FC = () => {
                 <p className="text-sm text-[#D1DDD6] mt-1">
                   {ticket ? (
                     <>
-                      Vé QR đã được phát hành và gửi tới email <strong>{booking.customer_email}</strong>.
+                      Vé QR đã được phát hành. Hệ thống sẽ gửi thông báo qua email tới{' '}
+                      <strong>{booking.customer_email}</strong>.
                     </>
                   ) : (
                     'Hệ thống đang phát hành vé QR điện tử, trang sẽ tự động cập nhật trong giây lát.'

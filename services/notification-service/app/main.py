@@ -14,6 +14,7 @@ from app.services.email_service import start_ticket_consumer
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings.validate_production_settings()
+    settings.validate_notification_settings()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         if engine.dialect.name == "postgresql":

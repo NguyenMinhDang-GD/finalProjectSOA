@@ -184,6 +184,9 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-pickleball}:${POSTGRES_PASSWORD:-pickleball_secret}@postgres:5432/notification_db
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       JWT_SECRET: ${JWT_SECRET}
+      NOTIFICATION_MODE: ${NOTIFICATION_MODE:-MAILPIT}
+      ENABLE_EXTERNAL_EMAIL: ${ENABLE_EXTERNAL_EMAIL:-false}
+      ALLOWED_EXTERNAL_RECIPIENTS: ${ALLOWED_EXTERNAL_RECIPIENTS:-}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_USER: ${SMTP_USER:-}

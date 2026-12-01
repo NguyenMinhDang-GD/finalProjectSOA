@@ -165,6 +165,9 @@ services:
       BOOKING_SERVICE_URL: http://court-booking-service:8002
       INTERNAL_API_KEY: test-only-internal-key-p01
       JWT_SECRET: test-only-jwt-secret-p01
+      NOTIFICATION_MODE: MAILPIT
+      ENABLE_EXTERNAL_EMAIL: "false"
+      ALLOWED_EXTERNAL_RECIPIENTS: ""
       SMTP_HOST: mailpit-test
       SMTP_PORT: 1025
       SMTP_USER: ""
