@@ -510,7 +510,7 @@ export const AdminDashboardPage: React.FC = () => {
     {
       group: 'Phân tích & Báo cáo',
       items: [
-        { key: 'analytics', label: 'Công suất & Tài chính', icon: BarChart3 },
+        { key: 'analytics', label: 'Hiệu suất & Tài chính', icon: BarChart3 },
       ],
     },
     {
