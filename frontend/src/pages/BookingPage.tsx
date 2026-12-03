@@ -82,6 +82,14 @@ export const BookingPage: React.FC = () => {
   const [recommendationsError, setRecommendationsError] = useState('');
   const recSeqRef = useRef(0);
   const pendingSelectionRef = useRef<{ courtId: string; hours: number[] } | null>(null);
+  const recommendationsPanelRef = useRef<HTMLElement | null>(null);
+  const courtCardRefs = useRef<Record<string, HTMLElement | null>>({});
+  const [recScrollTrigger, setRecScrollTrigger] = useState(0);
+  const [courtScrollTarget, setCourtScrollTarget] = useState<{
+    courtId: string;
+    seq: number;
+  } | null>(null);
+  const [highlightedCourtId, setHighlightedCourtId] = useState<string | null>(null);
 
   const [customerName, setCustomerName] = useState(user?.full_name || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
@@ -141,6 +149,7 @@ export const BookingPage: React.FC = () => {
       const seq = ++recSeqRef.current;
       setRecommendationsLoading(true);
       setRecommendationsError('');
+      setRecScrollTrigger((prev) => prev + 1);
       try {
         const res = await getBookingRecommendations({
           court_id: courtId,
@@ -177,12 +186,19 @@ export const BookingPage: React.FC = () => {
       setFilterCourtType('ALL');
     }
 
-    const needsDateOrFilterChange =
+    const stripEnd = addLocalDays(stripStart, 6);
+    if (rec.play_date < stripStart || rec.play_date > stripEnd) {
+      setStripStart(rec.play_date < minDate ? minDate : rec.play_date);
+    }
+
+    const needsDateOrFilterChange = Boolean(
       rec.play_date !== playDate ||
-      (filterBranchId && rec.branch_id !== filterBranchId) ||
-      (filterLocationId && rec.location_id !== filterLocationId);
+        (filterBranchId && rec.branch_id !== filterBranchId) ||
+        (filterLocationId && rec.location_id !== filterLocationId)
+    );
 
     if (needsDateOrFilterChange) {
+      setLoading(true);
       pendingSelectionRef.current = { courtId: rec.court_id, hours };
       if (rec.play_date !== playDate) {
         setPlayDate(rec.play_date);
@@ -197,6 +213,9 @@ export const BookingPage: React.FC = () => {
       setSelectedCourtId(rec.court_id);
       setSelectedHours(hours);
     }
+
+    setHighlightedCourtId(rec.court_id);
+    setCourtScrollTarget((prev) => ({ courtId: rec.court_id, seq: (prev?.seq ?? 0) + 1 }));
   };
 
   const dateStrip = useMemo(() => {
@@ -222,6 +241,37 @@ export const BookingPage: React.FC = () => {
     if (filterCourtType === 'ALL') return availability.courts;
     return availability.courts.filter((c) => c.court.court_type === filterCourtType);
   }, [availability, filterCourtType]);
+
+  useEffect(() => {
+    if (recScrollTrigger === 0) return;
+    const panelEl = recommendationsPanelRef.current;
+    if (!panelEl || typeof panelEl.scrollIntoView !== 'function') return;
+    const frameId = requestAnimationFrame(() => {
+      panelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [recScrollTrigger]);
+
+  useEffect(() => {
+    if (!courtScrollTarget || loading) return;
+    const targetEl = courtCardRefs.current[courtScrollTarget.courtId];
+    if (!targetEl) return;
+
+    setCourtScrollTarget(null);
+    if (typeof targetEl.scrollIntoView === 'function') {
+      requestAnimationFrame(() => {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  }, [courtScrollTarget, loading, displayedCourts]);
+
+  useEffect(() => {
+    if (!highlightedCourtId) return;
+    const timer = window.setTimeout(() => {
+      setHighlightedCourtId(null);
+    }, 2200);
+    return () => window.clearTimeout(timer);
+  }, [highlightedCourtId]);
 
   const handleSelectCourtType = (nextType: 'ALL' | 'INDOOR' | 'OUTDOOR') => {
     setFilterCourtType(nextType);
@@ -567,7 +617,8 @@ export const BookingPage: React.FC = () => {
 
       {(recommendationsLoading || recommendationsError || recommendationsData) && (
         <section
-          className="bg-white rounded-2xl border border-[#C3D1C7] p-4 sm:p-5 space-y-3"
+          ref={recommendationsPanelRef}
+          className="bg-white rounded-2xl border border-[#C3D1C7] p-4 sm:p-5 space-y-3 scroll-mt-24"
           data-testid="booking-recommendations-panel"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -681,10 +732,16 @@ export const BookingPage: React.FC = () => {
               return (
                 <article
                   key={court.id}
-                  className={`bg-white rounded-2xl border overflow-hidden transition-colors ${
-                    selectedCourtId === court.id
-                      ? 'border-court ring-1 ring-court'
-                      : 'border-[#CFCFC4]'
+                  id={`court-card-${court.id}`}
+                  ref={(el) => {
+                    courtCardRefs.current[court.id] = el;
+                  }}
+                  className={`bg-white rounded-2xl border overflow-hidden transition-all scroll-mt-24 ${
+                    highlightedCourtId === court.id
+                      ? 'border-court ring-2 ring-ball-lime shadow-md'
+                      : selectedCourtId === court.id
+                        ? 'border-court ring-1 ring-court'
+                        : 'border-[#CFCFC4]'
                   }`}
                 >
                   {/* Court Header with compact photography */}
@@ -888,7 +945,15 @@ export const BookingPage: React.FC = () => {
               startHour={selectedHours[0]}
               endHour={selectedHours[selectedHours.length - 1] + 1}
               onSelectAlternativeCourt={(altCourtId) => {
+                if (filterCourtType !== 'ALL') {
+                  setFilterCourtType('ALL');
+                }
                 setSelectedCourtId(altCourtId);
+                setHighlightedCourtId(altCourtId);
+                setCourtScrollTarget((prev) => ({
+                  courtId: altCourtId,
+                  seq: (prev?.seq ?? 0) + 1,
+                }));
               }}
             />
           )}
